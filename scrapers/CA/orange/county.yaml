@@ -1,0 +1,14 @@
+state: CA
+county: orange
+county_name: Orange County
+county_fips: "06059"
+year: 2026
+
+parcels:
+  source_url: https://data-ocpw.opendata.arcgis.com/maps/e2c8332606da4e51ad941cacfd2c24ed
+  file: Landbase.GIS.LEGAL_LOTS_ATTRIBUTES_UPDATE.geojson
+
+roll_url: https://assessedvalue.ocassessor.gov/query.php
+
+scrape:
+  concurrency: 100              # ~1.25s per request
