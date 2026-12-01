@@ -69,6 +69,7 @@
   }
 
   const money = v => v === null || v === undefined || v === "" ? "—" : "$" + Math.round(v).toLocaleString();
+  const countyName = slug => slug.split("_").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");    // los_angeles -> Los Angeles
 
   async function showParcel(latlng, key) {
     const popup = L.popup().setLatLng(latlng).setContent("Loading…").openOn(map);
@@ -82,7 +83,7 @@
     ];
     popup.setContent(`
       <div class="addr">${p.address ?? "No address"}</div>
-      <div class="meta">APN ${p.apn} · roll year ${p.year}</div>
+      <div class="meta">${countyName(p.county)} County · APN ${p.apn} · ${p.year}</div>
       <table class="parcel">${rows.map(([label, v, cls]) =>
         `<tr class="${cls ?? ""}"><td>${label}</td><td>${money(v)}</td></tr>`).join("")}</table>`);
   }
