@@ -83,7 +83,7 @@
     ];
     popup.setContent(`
       <div class="addr">${p.address ?? "No address"}</div>
-      <div class="meta">${countyName(p.county)} County · APN ${p.apn} · ${p.year}</div>
+      <div class="meta">APN ${p.apn} · ${countyName(p.county)} · ${p.year}</div>
       <table class="parcel">${rows.map(([label, v, cls]) =>
         `<tr class="${cls ?? ""}"><td>${label}</td><td>${money(v)}</td></tr>`).join("")}</table>`);
   }
