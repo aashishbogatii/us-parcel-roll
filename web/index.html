@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>us-parcel-roll map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html, body, #map { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
+    #notice { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1000;
+              background: #fff; padding: 8px 14px; border-radius: 6px; box-shadow: 0 1px 4px #0004;
+              font-size: 14px; display: none; }
+    table.parcel { border-collapse: collapse; font-size: 13px; }
+    table.parcel td { padding: 2px 6px; }
+    table.parcel td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    table.parcel tr.total td { font-weight: 600; border-top: 1px solid #ccc; }
+    #search { position: absolute; top: 12px; left: 56px; z-index: 1000; width: 320px; }
+    #search input { width: 100%; box-sizing: border-box; padding: 8px 10px; font-size: 14px;
+                    border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 1px 4px #0003; }
+    #results { background: #fff; border-radius: 6px; box-shadow: 0 1px 4px #0004; margin-top: 4px; }
+    #results div { padding: 6px 10px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #eee; }
+    #results div:hover { background: #eef2ff; }
+    #results small { color: #666; }
+    .addr { font-weight: 600; margin-bottom: 2px; }
+    .meta { color: #666; font-size: 12px; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div id="notice"></div>
+<div id="search">
+  <input id="q" placeholder="Search APN or address" autocomplete="off">
+  <div id="results"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const MIN_ZOOM = 16;
+  const map = L.map("map", { preferCanvas: true }).setView([34.05, -118.25], 16);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    maxZoom: 20, subdomains: "abcd",
+    attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+  }).addTo(map);
+
+  const dots = L.layerGroup().addTo(map);
+  const notice = document.getElementById("notice");
+  let request = 0;
+
+  function say(text) {
+    notice.textContent = text;
+    notice.style.display = text ? "block" : "none";
+  }
+
+  async function loadDots() {
+    dots.clearLayers();
+    if (map.getZoom() < MIN_ZOOM) return say("Zoom in to view parcels");
+    say("");
+    const b = map.getBounds(), id = ++request;
+    const url = `/dots?minLat=${b.getSouth()}&maxLat=${b.getNorth()}&minLon=${b.getWest()}&maxLon=${b.getEast()}`;
+    const res = await (await fetch(url)).json();
+    if (id !== request) return;    // stale
+    for (const [state, county, year, apn, lat, lon] of res.dots) {
+      L.circleMarker([lat, lon], { radius: 4, weight: 1, color: "#1d4ed8", fillOpacity: 0.7 })
+        .on("click", e => showParcel(e.latlng, { state, county, year, apn }))
+        .addTo(dots);
+    }
+    if (res.more) say("Showing the first 5,000 parcels here; zoom in to see all");
+  }
+
+  const money = v => v === null || v === undefined || v === "" ? "—" : "$" + Math.round(v).toLocaleString();
+
+  async function showParcel(latlng, key) {
+    const popup = L.popup().setLatLng(latlng).setContent("Loading…").openOn(map);
+    const p = await (await fetch("/parcel?" + new URLSearchParams(key))).json();
+    if (!p) return popup.setContent("Not found");
+    const rows = [
+      ["Land", p.land_value], ["Improvements", p.improvement_value], ["Other", p.other_value],
+      ["Total assessed", p.total_assessed_value, "total"], ["Market value", p.market_value],
+      ["Homeowner exemption", p.homeowner_exemption], ["Other exemptions", p.other_exemption],
+      ["Taxable value", p.total_taxable_value, "total"], ["Tax", p.total_tax],
+    ];
+    popup.setContent(`
+      <div class="addr">${p.address ?? "No address"}</div>
+      <div class="meta">APN ${p.apn} · roll year ${p.year}</div>
+      <table class="parcel">${rows.map(([label, v, cls]) =>
+        `<tr class="${cls ?? ""}"><td>${label}</td><td>${money(v)}</td></tr>`).join("")}</table>`);
+  }
+
+  const box = document.getElementById("q"), results = document.getElementById("results");
+
+  let typing, searchId = 0;
+
+  // top 5 after typing pauses
+  box.addEventListener("input", () => {
+    clearTimeout(typing);
+    const text = box.value.trim();
+    if (text.length < 3) { results.innerHTML = ""; return; }
+    typing = setTimeout(() => search(text), 300);
+  });
+
+  // Enter = first suggestion
+  box.addEventListener("keydown", e => {
+    if (e.key === "Enter" && results.firstChild?.onclick) results.firstChild.onclick();
+  });
+
+  async function search(text) {
+    const id = ++searchId;
+    let found;
+    try {
+      found = await (await fetch("/search?q=" + encodeURIComponent(text))).json();
+    } catch {
+      results.innerHTML = "<div>Search failed; restart the server</div>";
+      return;
+    }
+    if (id !== searchId) return;    // stale
+    results.innerHTML = found.length ? "" : "<div>No parcels found</div>";
+    for (const [state, county, year, apn, address, lat, lon] of found) {
+      const item = document.createElement("div");
+      item.innerHTML = `${address ?? "No address"}<br><small>APN ${apn}</small>`;
+      item.onclick = () => {
+        results.innerHTML = "";
+        box.value = address ?? apn;
+        if (lat === null) return showParcel(map.getCenter(), { state, county, year, apn });
+        map.setView([lat, lon], 18);
+        showParcel(L.latLng(lat, lon), { state, county, year, apn });
+      };
+      results.appendChild(item);
+    }
+  }
+
+  map.on("moveend", loadDots);
+  loadDots();
+</script>
+</body>
+</html>
