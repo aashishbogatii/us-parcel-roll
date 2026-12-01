@@ -1,0 +1,14 @@
+state: XX                       # must match the folder
+county: county_slug             # must match the folder
+county_name: Example County
+county_fips: "00000"
+year: 2026
+
+parcels:                        # in data/inventory/state=XX/county=<slug>/
+  source_url: https://...
+  file: parcels.csv
+
+roll_url: https://...
+
+scrape:
+  concurrency: 4
