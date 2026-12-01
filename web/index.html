@@ -35,8 +35,9 @@
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-  const MIN_ZOOM = 16;
-  const map = L.map("map", { preferCanvas: true }).setView([34.05, -118.25], 16);
+  const MIN_ZOOM = 17;
+  const RADIUS = { 17: 2, 18: 3, 19: 5 };    // dot size by zoom
+  const map = L.map("map", { preferCanvas: true }).setView([34.05, -118.25], 17);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
   }).addTo(map);
@@ -58,12 +59,13 @@
     const url = `/dots?minLat=${b.getSouth()}&maxLat=${b.getNorth()}&minLon=${b.getWest()}&maxLon=${b.getEast()}`;
     const res = await (await fetch(url)).json();
     if (id !== request) return;    // stale
+    if (res.more) return say("Zoom in to view parcels");    // too many to show all
+    const radius = RADIUS[map.getZoom()] ?? 5;
     for (const [state, county, year, apn, lat, lon] of res.dots) {
-      L.circleMarker([lat, lon], { radius: 4, weight: 1, color: "#1d4ed8", fillOpacity: 0.7 })
+      L.circleMarker([lat, lon], { radius, weight: 0.5, color: "#fff", fillColor: "#1d4ed8", fillOpacity: 0.85 })
         .on("click", e => showParcel(e.latlng, { state, county, year, apn }))
         .addTo(dots);
     }
-    if (res.more) say("Showing the first 5,000 parcels here; zoom in to see all");
   }
 
   const money = v => v === null || v === undefined || v === "" ? "—" : "$" + Math.round(v).toLocaleString();
