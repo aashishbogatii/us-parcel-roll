@@ -1,0 +1,14 @@
+state: CA
+county: sacramento
+county_name: Sacramento County
+county_fips: "06067"
+year: 2026
+
+parcels:
+  centroids: ParcelCentroids.csv    # TODO: source URL
+  addresses: Parcels.csv            # TODO: source URL
+
+roll_url: https://assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels
+
+scrape:
+  concurrency: 100               # ~1.25s per request
