@@ -1,0 +1,10 @@
+state: CA
+county: los_angeles
+county_name: Los Angeles County
+county_fips: "06037"
+year: 2026
+
+roll_url: https://public.gis.lacounty.gov/public/rest/services/LACounty_Cache/LACounty_Parcel/MapServer/0
+
+scrape:
+  concurrency: 4
