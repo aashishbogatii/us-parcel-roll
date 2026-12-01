@@ -1,0 +1,10 @@
+state: CA
+county: alameda
+county_name: Alameda County
+county_fips: "06001"
+year: 2026
+
+roll_url: https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Parcels/FeatureServer/0
+
+scrape:
+  concurrency: 4
