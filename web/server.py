@@ -1,7 +1,6 @@
 """Map server over curated parquet: python web/server.py"""
 
 import json
-import os
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,7 +9,11 @@ from urllib.parse import parse_qs, urlparse
 import duckdb
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = Path(os.environ.get("DATA_ROOT") or ROOT / "data")
+sys.path.insert(0, str(ROOT))
+from parcelroll.config import data_root, load_env  # noqa: E402
+
+load_env()                                          # DATA_ROOT from .env
+DATA = data_root()
 PARCELS = f"read_parquet('{(DATA / 'curated').as_posix()}/*/*/*/assessment.parquet', hive_partitioning=true)"
 MAX_DOTS = 5000
 
