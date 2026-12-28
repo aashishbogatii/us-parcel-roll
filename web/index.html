@@ -76,8 +76,8 @@
     const p = await (await fetch("/parcel?" + new URLSearchParams(key))).json();
     if (!p) return popup.setContent("Not found");
     const rows = [
-      ["Land", p.land_value], ["Improvements", p.improvement_value], ["Other", p.other_value],
-      ["Total assessed", p.total_assessed_value, "total"], ["Market value", p.market_value],
+      ["Land", p.land_assessed_value], ["Improvements", p.improvement_assessed_value], ["Other", p.other_assessed_value],
+      ["Total assessed", p.total_assessed_value, "total"], ["Market value", p.total_market_value],
       ["Homeowner exemption", p.homeowner_exemption], ["Other exemptions", p.other_exemption],
       ["Taxable value", p.total_taxable_value, "total"], ["Tax", p.total_tax],
     ];

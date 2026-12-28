@@ -26,8 +26,8 @@ def run(county):
         rows.append({
             "apn": apn,
             "county_fips": county.county_fips,
-            "land_value": land,
-            "improvement_value": improvement,
+            "land_assessed_value": land,
+            "improvement_assessed_value": improvement,
             "total_assessed_value": (land or 0) + (improvement or 0),
             "homeowner_exemption": money(page.get("Homeowners Exemption")),
             "total_tax": money(page.get("Total Tax")),

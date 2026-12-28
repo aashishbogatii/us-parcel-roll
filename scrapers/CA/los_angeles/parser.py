@@ -37,9 +37,9 @@ def row(r, county):
         "address": r["SitusFullAddress"],
         "lat": r["CENTER_LAT"] or None,    # 0 = no location
         "lon": r["CENTER_LON"] or None,
-        "land_value": land,
-        "improvement_value": improvement,
-        "other_value": other,
+        "land_assessed_value": land,
+        "improvement_assessed_value": improvement,
+        "other_assessed_value": other,
         "total_assessed_value": total,
         "homeowner_exemption": homeowner,
         "other_exemption": other_exemption,

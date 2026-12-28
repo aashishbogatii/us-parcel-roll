@@ -44,9 +44,9 @@ def row(r, county):
         "address": (r["SitusAddress"] or "").strip() or None,
         "lat": lat,
         "lon": lon,
-        "land_value": land,
-        "improvement_value": improvement,
-        "other_value": total - land - improvement,    # fixtures / personal property
+        "land_assessed_value": land,
+        "improvement_assessed_value": improvement,
+        "other_assessed_value": total - land - improvement,    # fixtures / personal property
         "total_assessed_value": total,
         "homeowner_exemption": homeowner,
         "other_exemption": other_exemption,

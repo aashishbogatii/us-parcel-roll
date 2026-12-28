@@ -16,8 +16,9 @@ CURATED_SCHEMA = pa.schema(
     [("apn", pa.string()), ("county_fips", pa.string()), ("address", pa.string()),
      ("lat", pa.float64()), ("lon", pa.float64())]
     + [(name, pa.float64()) for name in (
-        "land_value", "improvement_value", "other_value", "total_assessed_value", "market_value",
-        "homeowner_exemption", "other_exemption", "total_taxable_value", "total_tax")])
+        "land_assessed_value", "improvement_assessed_value", "other_assessed_value", "total_assessed_value",
+        "land_market_value", "improvement_market_value", "total_market_value",
+        "homeowner_exemption", "home_improvement_exemption", "other_exemption", "total_taxable_value", "total_tax")])
 
 
 def load_env():
@@ -89,6 +90,10 @@ class County:
     @property
     def curated_file(self):
         return self.folder("curated") / "assessment.parquet"
+
+    def curated(self, name):
+        """curated/.../year=2026/<name>.parquet, e.g. county.curated("parcels") (see schema.py)"""
+        return self.folder("curated") / f"{name}.parquet"
 
 
 def get_county(county_id, year=None, root=REPO_ROOT):
