@@ -1,0 +1,38 @@
+state: IL
+county: cook
+county_name: Cook County
+county_fips: "17031"
+year: 2026
+
+open_data: https://datacatalog.cookcountyil.gov    # Socrata API, no key needed
+datasets:                       # dataset id: columns to download (all if empty)
+  assessed_values: {id: uzyt-m557, by_year: true}
+  parcel_universe:
+    id: pabr-t5kh
+    by_year: true
+    columns: pin, year, class, township_code, township_name, nbhd_code, tax_code, zip_code, lat, lon
+  addresses:
+    id: 3723-97qp
+    by_year: true
+    columns: pin, year, prop_address_full, prop_address_city_name, prop_address_state, prop_address_zipcode_1
+  residential: {id: x54s-btds, by_year: true}
+  condos: {id: 3r7i-mrz4, by_year: true}
+  sales:                        # every year; buyer and seller names left out
+    id: wvhk-k5uv
+    by_year: false
+    columns: pin, year, class, sale_date, sale_price, doc_no, deed_type, mydec_deed_type, is_multisale, num_parcels_sale, sale_filter_same_sale_within_365, sale_filter_less_than_10k, sale_filter_deed_type
+  commercial:                   # Assessor's commercial valuation worksheets, all years; owner / taxpayer left out
+    id: csik-bsws
+    by_year: false
+    exclude: owner, taxpayer
+page_size: 50000
+class_dict_url: https://raw.githubusercontent.com/ccao-data/data-architecture/master/dbt/seeds/ccao/ccao.class_dict.csv
+
+levels: {"1": 0.10, "2": 0.10, "3": 0.10, "5": 0.25}    # assessed = market x level, by class first digit (check yearly)
+
+roll_url: https://assessorpropertydetails.cookcountyil.gov/Datalets/Datalet.aspx    # market values of incentive classes
+incentive_classes: ["4", "6", "7", "8", "9"]    # market value can't be worked out from the class (see README)
+
+scrape:
+  rate: 1                       # parcels/s = 2 requests/s (2 pages each); 5+ requests/s only time out
+  threads: 2                    # 10 threads on one shared session timed out; 2 is tested
