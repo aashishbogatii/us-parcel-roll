@@ -266,7 +266,8 @@ def test_san_diego_parser():
 def test_riverside_parser():
     c = get_county("CA/riverside")
     square = json.dumps({"type": "Polygon", "coordinates": [[[-117.2, 33.8], [-117.1, 33.8], [-117.1, 33.9], [-117.2, 33.9], [-117.2, 33.8]]]})
-    blank = dict.fromkeys(["STREET_PREDIRECTION", "STREET_TYPE", "STREET_SUFFIX", "UNIT_NUMBER"], "")
+    blank = {**dict.fromkeys(["STREET_PREDIRECTION", "STREET_TYPE", "STREET_SUFFIX", "UNIT_NUMBER"], ""),
+             "CLASS_CODE": "Single Family Dwelling", "ACREAGE": 0.23}
     parcels = [    # real situs, duplicate without geometry
         {**blank, "APN": "320233005", "STREET_NUMBER": 569, "STREET_NAME": "CAMINO LOS GALLOS", "CITY": "PERRIS", "ZIP_CODE": "92571", "geometry": square},
         {**blank, "APN": "320233005", "STREET_NUMBER": None, "STREET_NAME": "", "CITY": "", "ZIP_CODE": "", "geometry": None},
@@ -298,12 +299,19 @@ def test_riverside_parser():
     db.execute("INSERT INTO raw VALUES ('673131025', 'no_data', NULL, '')")
     db.commit()
     db.close()
+    pq.write_table(pa.Table.from_pylist([    # real layer 80 row for 102113008, moved to 320233005
+        {"PIN": "320233005", "BUILDING_ID": 60044, "YEAR_BUILT": 1975, "NUMBER_OF_STORIES": 1, "LIVING_AREA": 1515.0,
+         "BEDROOM_COUNT": 4, "BATH_COUNT": 2, "QUALITY_CODE": "6.0", "GARAGE_SIZE": 483.0, "HAS_POOL": "1",
+         "DESIGN_TYPE": "Modern Single Family Residence (1950-1990)"}]), c.inventory_dir / "property_char.parquet")
     c.module("parser").run(c)
-    out = {r["apn"]: r for r in read(c.curated_file)}
-    assert len(out) == 2 and list(out["320233005"]) == CURATED_SCHEMA.names
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    assert p["320233005"]["address"] == "569 CAMINO LOS GALLOS PERRIS CA 92571" and p["673131025"]["address"] == "34040 DATE PALM DR CATHEDRAL CITY CA 92234"
+    assert -117.2 < p["320233005"]["lon"] < -117.1 and 33.8 < p["320233005"]["lat"] < 33.9
+    assert p["320233005"]["land_use"] == "Single Family Dwelling" and p["320233005"]["lot_sqft"] == 10019
+    h = read(c.curated("characteristics"))[0]
+    assert (h["year_built"], h["living_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1975, 1515, 4, 2, 483, True, "6.0")
+    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
     a, b = out["320233005"], out["673131025"]
-    assert a["address"] == "569 CAMINO LOS GALLOS PERRIS CA 92571" and b["address"] == "34040 DATE PALM DR CATHEDRAL CITY CA 92234"
-    assert -117.2 < a["lon"] < -117.1 and 33.8 < a["lat"] < 33.9
     assert a["land_assessed_value"] == 65512 and a["improvement_assessed_value"] == 110111 and a["total_assessed_value"] == 175623
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 1000 and a["total_taxable_value"] == 167623
     assert a["total_tax"] is None and b["land_assessed_value"] is None and b["total_taxable_value"] is None

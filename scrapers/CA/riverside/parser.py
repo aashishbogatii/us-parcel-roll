@@ -1,23 +1,46 @@
-"""Riverside raw.db (ValueHistory JSON) + parcels.parquet -> curated assessment.parquet."""
+"""Riverside raw.db (ValueHistory JSON) + ArcGIS layers -> curated parcels, assessments_final, characteristics."""
 
 import json
 import sqlite3
 import zlib
 
+import duckdb
 import pyarrow as pa
-import pyarrow.parquet as pq
 
-from parcelroll.config import CURATED_SCHEMA
+from parcelroll import schema
+
+YES = {"1": True, "Y": True, "YES": True, "0": False, "N": False, "NO": False}
 
 
 def run(county):
-    parcels = pq.read_table(county.inventory_dir / "parcels.parquet").to_pylist()
+    fips = county.county_fips
+    inv = lambda name: f"read_parquet('{(county.inventory_dir / f'{name}.parquet').as_posix()}', hive_partitioning = false)"
+    con = duckdb.connect()
+    parcels = con.sql(f"SELECT apn, address, lat, lon, land_use, acreage FROM {inv('parcels')}").fetchall()
     db = sqlite3.connect(county.raw_dir / "raw.db")
     values = {apn: v for apn, body in db.execute("SELECT apn, body FROM raw WHERE status = 'ok'")
               if (v := annual_values(json.loads(zlib.decompress(body)), county.year))}
-    rows = [row(p, values.get(p["apn"]), county) for p in parcels]
-    pq.write_table(pa.Table.from_pylist(rows, CURATED_SCHEMA), county.curated_file)
-    print(f"  {len(rows):,} parcels ({len(values):,} with values) -> {county.curated_file}")
+    schema.write(pa.Table.from_pylist([
+        {"apn": apn, "county_fips": fips, "address": address, "lat": lat, "lon": lon, "land_use": land_use,
+         "lot_sqft": round(acreage * 43560) if acreage else None}
+        for apn, address, lat, lon, land_use, acreage in parcels], schema.PARCELS), schema.PARCELS, county.curated("parcels"))
+    schema.write(pa.Table.from_pylist([assessment(apn, fips, values.get(apn)) for apn, *_ in parcels], schema.ASSESSMENTS),
+                 schema.ASSESSMENTS, county.curated("assessments_final"))
+
+    rows = con.sql(f"""
+        SELECT PIN AS apn, row_number() OVER (PARTITION BY PIN ORDER BY BUILDING_ID) AS building_number,
+               nullif(trim(DESIGN_TYPE), '') AS building_type, nullif(YEAR_BUILT, 0) AS year_built,
+               nullif(NUMBER_OF_STORIES, 0) AS stories, nullif(LIVING_AREA, 0) AS living_sqft,
+               nullif(BEDROOM_COUNT, 0) AS bedrooms, nullif(BATH_COUNT, 0) AS bathrooms,
+               nullif(trim(QUALITY_CODE), '') AS grade, nullif(GARAGE_SIZE, 0) AS garage_sqft, upper(trim(HAS_POOL)) AS pool
+        FROM {inv('property_char')} WHERE PIN IS NOT NULL ORDER BY apn, building_number""").fetchall()
+    cols = ["apn", "building_number", "building_type", "year_built", "stories", "living_sqft", "bedrooms", "bathrooms",
+            "grade", "garage_sqft", "pool"]
+    chars = [dict(zip(cols, r)) | {"county_fips": fips} for r in rows]
+    for c in chars:
+        c["pool"] = YES.get(c["pool"] or "")
+    schema.write(pa.Table.from_pylist(chars, schema.CHARACTERISTICS), schema.CHARACTERISTICS, county.curated("characteristics"))
+    print(f"  {len(parcels):,} parcels, {len(values):,} with 2026 values")
 
 
 def annual_values(j, year):
@@ -58,17 +81,10 @@ def annual_values(j, year):
     return out
 
 
-def row(parcel, v, county):
-    out = {"apn": parcel["apn"], "county_fips": county.county_fips, "address": parcel["address"],
-           "lat": parcel["lat"], "lon": parcel["lon"]}
+def assessment(apn, fips, v):
+    out = {"apn": apn, "county_fips": fips}
     if v is None:    # no assessment for the roll year
         return out
-    return out | {
-        "land_assessed_value": v["land"],
-        "improvement_assessed_value": v["impr"],
-        "other_assessed_value": v["other"],
-        "total_assessed_value": v["land"] + v["impr"] + v["other"],
-        "homeowner_exemption": v["hox"],
-        "other_exemption": v["oex"],
-        "total_taxable_value": v["net"],
-    }
+    return out | {"land_assessed_value": v["land"], "improvement_assessed_value": v["impr"],
+                  "other_assessed_value": v["other"], "total_assessed_value": v["land"] + v["impr"] + v["other"],
+                  "homeowner_exemption": v["hox"], "other_exemption": v["oex"], "total_taxable_value": v["net"]}

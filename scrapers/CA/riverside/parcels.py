@@ -1,4 +1,4 @@
-"""Riverside OpenData/Assessor parcel + condo layers -> <name>.parquet (all fields + polygon) and parcels.parquet."""
+"""Riverside OpenData/Assessor layers -> <name>.parquet (all fields + polygon), parcels.parquet; tables (characteristics)."""
 
 import json
 import time
@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
-from curl_cffi import requests
+import requests
 
 PAGES_PER_PART = 100
 TYPES = {
@@ -18,10 +18,10 @@ TYPES = {
 
 
 def get(url, **params):
-    """GET json through Cloudflare, retrying 429/503."""
+    """GET json, retrying 429/503 and network errors."""
     for attempt in range(5):
         try:
-            r = requests.get(url, params=params, impersonate="chrome", timeout=180)
+            r = requests.get(url, params=params, timeout=180)
             if r.status_code not in (429, 503):
                 return r.json()
         except Exception:
@@ -32,7 +32,7 @@ def get(url, **params):
 
 
 def run(county):
-    for name, layer in county.get("parcels.layers").items():
+    for name, layer in {**county.get("parcels.layers"), **county.get("parcels.tables", {})}.items():
         out = county.inventory_dir / f"{name}.parquet"
         print(f"  {name} (layer {layer})")
         download(f"{county.get('parcels.source_url')}/{layer}", out, county.get("parcels.concurrency", 4))
@@ -75,7 +75,7 @@ def download(url, out, threads):
 
 
 def parcel_list(county):
-    """parcels.parquet: apn, address, lat, lon; parcels + condos, one row per APN (polygon preferred)."""
+    """parcels.parquet: apn, address, lat, lon, land_use, acreage; parcels + condos, one row per APN (polygon preferred)."""
     layers = " UNION ALL BY NAME ".join(
         f"SELECT * FROM read_parquet('{(county.inventory_dir / f'{name}.parquet').as_posix()}', hive_partitioning=false)"
         for name in county.get("parcels.layers"))
@@ -84,9 +84,9 @@ def parcel_list(county):
     con.execute("INSTALL spatial; LOAD spatial")
     con.execute(f"""
         COPY (
-            SELECT apn, address, ST_Y(pt) AS lat, ST_X(pt) AS lon
+            SELECT apn, address, ST_Y(pt) AS lat, ST_X(pt) AS lon, land_use, acreage
             FROM (
-                SELECT APN AS apn,
+                SELECT APN AS apn, nullif(trim(CLASS_CODE), '') AS land_use, ACREAGE AS acreage,
                        CASE WHEN nullif(trim(STREET_NAME), '') IS NOT NULL THEN regexp_replace(trim(concat_ws(' ',
                            nullif(STREET_NUMBER, 0), STREET_PREDIRECTION, STREET_NAME, STREET_TYPE, STREET_SUFFIX,
                            UNIT_NUMBER, CITY, 'CA', ZIP_CODE)), ' +', ' ', 'g') END AS address,
