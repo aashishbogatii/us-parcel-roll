@@ -10,5 +10,6 @@ parcels:
 roll_url: https://assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels
 
 scrape:
-  rate: 25                      # parcels/s = 100 requests/s (4 per parcel); 200 threads x 4 calls got the IP firewall-blocked
-  threads: 50                   # (2026-12-28); 1 call/parcel at 100 threads held ~277/s (2026-12-01)
+  rate: 10                      # parcels/s = 40 requests/s (4 per parcel); faster got the IP firewall-blocked for ~1 hour
+  threads: 40                   # (200 threads x 4 calls, 2026-12-28); 1 call/parcel at 100 threads held ~277/s (2026-12-01)
+  pause_minutes: 6              # when blocked: wait, try again, repeat until it lifts
