@@ -8,9 +8,7 @@ parcels:
   source_url: https://services6.arcgis.com/PArfeTGcwA9RGNzN/arcgis/rest/services/Public_Parcels/FeatureServer/0
   concurrency: 4
 
-roll_url: https://apps.mptsweb.com/TaxBillv2/Default.aspx    # HTML tax bill (Megabyte): 2026 values, tax
-asr_url: https://common1.mptsweb.com/mbap/placer/asr/AsrPrint/{apn}    # Assessor print view: all buildings, lot, deed
+asr_url: https://common1.mptsweb.com/mbap/placer/asr/AsrPrint/{apn}    # Assessor print view: values (current roll), buildings, lot, deed
 
 scrape:
-  rate: 3                       # parcels/s = 3 bills + 3 Assessor pages; bills mix up past ~6/s (same server as
-                                # San Joaquin), Assessor pages queue past ~4/s (tested 2026-12-28)
+  rate: 3                       # req/s; Assessor pages never mixed up parcels but queue past ~4/s (tested 2026-12-28)

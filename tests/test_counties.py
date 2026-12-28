@@ -327,25 +327,23 @@ def test_placer_parser():
         {"Asmt": "045600024000", "LandValue": 260100, "Structure": 806310},
         {"Asmt": "017410073000", "LandValue": 0, "Structure": 0},
     ]), c.inventory_dir / "public_parcels.parquet")
-    span = lambda k, v: f'<span id="{k}" class="col">{v}</span>'
-    bill = "".join(span(k, v) for k, v in [    # real bill, 045-600-024-000, 2026-27
-        ("ASMT", "045-600-024-000"), ("FiscalYearFrom", "2026"), ("BilMarketLandValue", "260100"), ("BilFixedImprValue", "0"),
-        ("BilGrowingImprValue", "0"), ("BilStructuralImprValue", "806310"), ("BilPersonalPropValue", "0"),
-        ("BilPersonalPropMHValue", "0"), ("ValueDescExempt1", "H HOMEOWNERS EXEMPTION"),
-        ("BilledExemptionAmt1", "-7000"), ("ValueDescExempt2", ""), ("BilledExemptionAmt2", "0"),
-        ("NETVALUE", "1059410"), ("TOTALTAX", "$15,123.24")])
     row = lambda k, v: f'<tr> <td class="font-weight-bolder">{k}</td> <td>{v}</td> </tr>'
     table = lambda cap, rows: f'<table><caption class="fs--25">{cap}</caption>' + "".join(row(k, v) for k, v in rows) + "</table>"
     page = (table("Property Information", [("Assessor Parcel Number(APN)", "045-600-024-000"), ("Tax Rate Area(TRA)", "001054"),
                                            ("Current Document Number", "2021R0072978"), ("Current Document Date", "6/2/2021"),
                                            ("Property Type", "SINGLE FAM RES"), ("Lot Size(SqFt)", "21883.00")])
+            + table("Roll Values", [("Land", "$260,100"), ("Structural Imprv", "$806,310"), ("Fixtures Real Property", "$0"),
+                                    ("Growing Imprv.", "$0"), ("Total land &amp; Improvements", "$1,066,410"),
+                                    ("Fixtures Personal Property", "$0"), ("Personal Property", "$0"), ("Manufactured Homes", "$0"),
+                                    ("Homeowners Exemption(HOX)", "$7,000"), ("Other Exemptions", "$0"),
+                                    ("Net Assessed Value", "$1,059,410")])
             + table("Building Description", [("Building Seq. Number", "1"), ("Building Square Footage", "984"),
                                              ("Number of units", "1"), ("Building Type", "Residence"), ("Garage Size", "400.00"),
                                              ("Year Built", "1972"), ("Bedrooms", "3"), ("Full Baths", "2"), ("Half Baths", "1"),
                                              ("FirePlaces", "1 "), ("Pools", "")]))
     db = sqlite3.connect(c.raw_dir / "raw.db")
     db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
-    db.execute("INSERT INTO raw VALUES ('045600024000', 'ok', ?, '')", (zlib.compress(json.dumps({"bill": bill, "page": page}).encode()),))
+    db.execute("INSERT INTO raw VALUES ('045600024000', 'ok', ?, '')", (zlib.compress(page.encode()),))
     db.commit()
     db.close()
     c.module("parser").run(c)
@@ -353,7 +351,7 @@ def test_placer_parser():
     a, b = out["045600024000"], out["017410073000"]
     assert a["land_assessed_value"] == 260100 and a["improvement_assessed_value"] == 806310 and a["total_assessed_value"] == 1066410
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 1059410
-    assert a["total_tax"] == 15123.24
+    assert a["total_tax"] is None    # no tax bill
     assert b["land_assessed_value"] == 0 and b["homeowner_exemption"] is None and b["total_tax"] is None
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     assert p["045600024000"]["address"] == "1 TEST ST ROSEVILLE CA 95678" and p["017410073000"]["lat"] == 38.8
