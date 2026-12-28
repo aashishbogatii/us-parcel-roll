@@ -1,0 +1,14 @@
+state: CA
+county: santa_clara
+county_name: Santa Clara County
+county_fips: "06085"
+year: 2026
+
+parcels:
+  source_url: https://maps.santaclaracounty.gov/server/rest/services/property/SCCProperty/MapServer/0
+  concurrency: 4
+
+roll_url: https://santaclaracounty.telleronline.net/api/public-portal    # TellerOnline; 403 from our normal IP, works via VPN
+
+scrape:
+  rate: 12                      # req/s; 50 threads ~12-17/s ok; 100 threads gave HTTP 500s. Needs a US VPN
