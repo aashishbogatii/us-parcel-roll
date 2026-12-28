@@ -27,7 +27,8 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
     """Fetch every APN not yet in raw.db at scrape.rate requests per second (all threads together).
 
     fetch(session, apn) -> (status, body): 'ok', 'no_data', 'no_bill' or 'error', with a text body or None.
-    'blocked' pauses all requests PAUSE seconds; the parcel is saved as an error and retried.
+    'blocked' pauses all requests (scrape.pause_minutes, default PAUSE) and lowers the rate once per block; it keeps
+    pausing and retrying until the block lifts, up to scrape.max_block_minutes (default 120), then stops.
     After each batch (about a minute): 5%+ errors slows the rate to 70%; 50%+ errors pauses PAUSE seconds.
     Each thread has its own session from new_session(). scrape.threads overrides the thread count.
     """
@@ -42,7 +43,9 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
     threads = county.get("scrape.threads") or min(MAX_THREADS, max(4, int(rate * 10)))    # enough for 10 s answers
     print(f"  {len(apns):,} parcels, {len(todo):,} to fetch at {rate} req/s")
     local, lock, stop = threading.local(), threading.Lock(), threading.Event()
-    t = {"turn": 0.0, "paused_until": 0.0, "rate": rate, "bad_batches": 0}
+    pause = (county.get("scrape.pause_minutes") or PAUSE / 60) * 60
+    max_block = county.get("scrape.max_block_minutes", 120) * 60
+    t = {"turn": 0.0, "paused_until": 0.0, "rate": rate, "bad_batches": 0, "block_since": None, "blocked": False}
 
     def wait_turn():
         """Requests go out 1/rate seconds apart, all threads together, and not during a pause."""
@@ -53,13 +56,20 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         stop.wait(max(0.0, t["paused_until"] - time.monotonic()))
 
     def pause_all(reason="blocked"):
-        """No requests for PAUSE seconds; a block also lowers the rate to 70%."""
+        """No requests for a while; the first pause of a block also lowers the rate to 70%."""
         with lock:
-            if t["paused_until"] < time.monotonic():    # a new pause
-                if reason == "blocked":
+            now = time.monotonic()
+            if t["paused_until"] < now:    # a new pause
+                if reason == "blocked" and t["block_since"] is None:
+                    t["block_since"] = now
                     t["rate"] = max(0.5, round(t["rate"] * 0.7, 1))
-                print(f"  {reason}: all requests pause {PAUSE // 60} min, then {t['rate']} req/s", flush=True)
-            t["paused_until"] = time.monotonic() + PAUSE
+                if reason == "blocked" and now - t["block_since"] > max_block:
+                    print(f"  WARNING: still blocked after {max_block // 60:.0f} min; stopping. Run again later.", flush=True)
+                    stop.set()
+                    return
+                blocked_for = f", blocked {(now - t['block_since']) // 60:.0f} min so far" if reason == "blocked" else ""
+                print(f"  {reason}: all requests pause {pause // 60} min, then {t['rate']} req/s{blocked_for}", flush=True)
+            t["paused_until"] = now + pause
             t["turn"] = max(t["turn"], t["paused_until"])
 
     def check_errors(errors, n):
@@ -88,6 +98,7 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         except Exception as e:
             status, body = "error", str(e)
         if status == "blocked":
+            t["blocked"] = True
             pause_all()
             status = "error"
         return apn, status, body
@@ -95,19 +106,28 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
     def run(apns):
         with ThreadPoolExecutor(threads) as pool:
             try:
-                i = 0
-                while i < len(apns):
-                    batch = apns[i:i + max(50, int(t["rate"] * 60))]    # about a minute of requests
-                    i += len(batch)
-                    errors = 0
+                queue, i = list(apns), 0
+                while queue:
+                    n = max(50, int(t["rate"] * 60))    # about a minute of requests
+                    batch, queue = queue[:n], queue[n:]
+                    errors, failed, t["blocked"] = 0, [], False
                     for apn, status, body in pool.map(one, batch):
                         if status:
                             errors += status == "error"
+                            if status == "error":
+                                failed.append(apn)
                             db.execute("INSERT OR REPLACE INTO raw VALUES (?, ?, ?, ?)",
                                        (apn, status, zlib.compress(body.encode()) if body else None,
                                         datetime.now(timezone.utc).isoformat(timespec="seconds")))
                     db.commit()
+                    i += len(batch) - (len(failed) if t["blocked"] else 0)
                     print(f"  {i:,}/{len(apns):,}", flush=True)
+                    if stop.is_set():
+                        break
+                    if t["blocked"]:    # blocked parcels go back to the front; blocks don't count as failures
+                        queue = failed + queue
+                        continue
+                    t["block_since"] = None
                     check_errors(errors, len(batch))
                     if stop.is_set():
                         break

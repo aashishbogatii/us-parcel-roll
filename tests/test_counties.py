@@ -117,8 +117,9 @@ class FakeOC:
         return type("R", (), {"status_code": code, "text": json.dumps(body), "json": lambda s: body})()
 
 
-def orange_with(fake, monkeypatch, n_parcels=30):
+def orange_with(fake, monkeypatch, n_parcels=30, **scrape_cfg):
     c = get_county("CA/orange")
+    c.cfg["scrape"].update(scrape_cfg)
     pq.write_table(pa.table({"apn": [f"{i:08d}" for i in range(n_parcels)], "address": ["a"] * n_parcels,
                              "lat": [1.0] * n_parcels, "lon": [1.0] * n_parcels}), c.inventory_dir / "parcels.parquet")
     scraper = c.module("scraper")
@@ -139,10 +140,11 @@ def test_orange_rate_limit_is_retried(monkeypatch):
     assert fake.requests == 32                       # 30 parcels + 2 retried at the end
 
 
-def test_orange_still_blocked_stays_error(monkeypatch):
-    fake = FakeOC(codes=[429] * 1000)                # never recovers
-    assert orange_with(fake, monkeypatch) == {"error": 30}
-    assert fake.requests == 120                      # 30 parcels + 3 retry rounds
+def test_orange_still_blocked_stays_error(monkeypatch, capsys):
+    fake = FakeOC(codes=[429] * 1000)                # never recovers within max_block_minutes
+    saved = orange_with(fake, monkeypatch, max_block_minutes=0)
+    assert "ok" not in saved and saved.get("error", 0) < 30    # untried parcels stay unsaved for the next run
+    assert "still blocked after 0 min; stopping" in capsys.readouterr().out and fake.requests < 1000
 
 
 def test_sacramento_parcels_and_parser():
@@ -541,3 +543,23 @@ def test_scrape_parcels_stops_when_site_is_down(monkeypatch, capsys):
     assert "3 batches in a row with 50%+ errors; stopping" in out and "WARNING: 200 parcels not fetched" in out
     assert len(calls) == 600    # first run + 2 retry rounds, then stopped (no 3rd retry round)
 
+
+
+def test_scrape_parcels_waits_out_a_block(monkeypatch, capsys):
+    """A block that lasts several pauses lowers the rate once, keeps retrying, and finishes when it lifts."""
+    monkeypatch.setattr(scrape, "PAUSE", 0.1)
+    c = get_county("CA/san_diego")
+    c.cfg["scrape"] = {"rate": 200}
+    blocked_calls = []
+
+    def fetch(session, apn):
+        if len(blocked_calls) < 400:    # the first 400 answers are blocks
+            blocked_calls.append(apn)
+            return "blocked", "Request Rejected"
+        return "ok", apn
+
+    scrape.scrape_parcels(c, [str(i) for i in range(100)], fetch, new_session=lambda: None)
+    out = capsys.readouterr().out
+    assert "then 140.0 req/s" in out and "then 98.0" not in out    # rate lowered once, not per pause
+    assert "stopping" not in out
+    assert sqlite3.connect(c.raw_dir / "raw.db").execute("SELECT count(*) FROM raw WHERE status = 'ok'").fetchone()[0] == 100
