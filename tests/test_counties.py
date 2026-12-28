@@ -213,12 +213,18 @@ def test_alameda_parser():
 
 def test_san_diego_parser():
     c = get_county("CA/san_diego")
-    base = dict.fromkeys(["situs_fraction", "situs_pre_dir", "situs_post_dir"], "")
+    base = {**dict.fromkeys(["situs_fraction", "situs_pre_dir", "situs_post_dir"], ""),
+            **dict.fromkeys(["usable_sq_feet", "acreage", "nucleus_use_cd", "nucleus_zone_cd", "tranum", "year_effective",
+                             "total_lvg_area", "bedrooms", "baths", "unitqty", "qual_class_shape", "garage_stalls", "pool",
+                             "docdate", "docnmbr", "doctype"])}
     empty = dict.fromkeys(["situs_street", "situs_suffix", "situs_suite", "situs_community", "situs_zip"], "")
     rows = [    # real row, duplicate, disabled veteran, no value
         {**base, "apn": "4982603900", "situs_address": 1640, "situs_street": "CHASE", "situs_suffix": "LN",
          "situs_suite": "B", "situs_community": "EL CAJON", "situs_zip": "92020-8306", "x_coord": 6350492.6689,
-         "y_coord": 1860788.52469136, "asr_land": 49921, "asr_impr": 103755, "asr_total": 153676, "ownerocc": "Y"},
+         "y_coord": 1860788.52469136, "asr_land": 49921, "asr_impr": 103755, "asr_total": 153676, "ownerocc": "Y",
+         "usable_sq_feet": "08500", "nucleus_use_cd": "110", "nucleus_zone_cd": "10", "tranum": "11001", "year_effective": "03",
+         "total_lvg_area": 1868, "bedrooms": "004", "baths": "025", "unitqty": 1, "qual_class_shape": "D070 ",
+         "garage_stalls": "002", "pool": "Y", "docdate": "031424", "docnmbr": "065024", "doctype": "1"},
         {**base, **empty, "apn": "4982603900", "situs_address": 0, "x_coord": 0.0, "y_coord": 0.0,
          "asr_land": 1, "asr_impr": 1, "asr_total": 2, "ownerocc": None},
         {**base, **empty, "apn": "2356111900", "situs_address": 0, "x_coord": 6350492.0, "y_coord": 1860788.0,
@@ -240,12 +246,18 @@ def test_san_diego_parser():
     db.commit()
     db.close()
     c.module("parser").run(c)
-    out = {r["apn"]: r for r in read(c.curated_file)}
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}["4982603900"]
+    assert p["address"] == "1640 CHASE LN B EL CAJON CA 92020"
+    assert round(p["lat"], 3) == 32.770 and round(p["lon"], 3) == -116.937    # from State Plane feet
+    assert (p["lot_sqft"], p["land_use_code"], p["zoning"], p["tax_rate_area"]) == (8500, "110", "10", "11001")
+    h = read(c.curated("characteristics"))
+    assert len(h) == 1 and (h[0]["effective_year"], h[0]["living_sqft"], h[0]["bedrooms"], h[0]["bathrooms"]) == (2003, 1868, 4, 2.5)
+    assert (h[0]["garage_spaces"], h[0]["pool"], h[0]["grade"], h[0]["year_built"]) == (2, True, "D070", None)
+    s = read(c.curated("sales"))
+    assert len(s) == 1 and str(s[0]["sale_date"]) == "2024-03-14" and s[0]["document_number"] == "065024" and s[0]["sale_price"] is None
+    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
     a, vet, none = out["4982603900"], out["2356111900"], out["4507902200"]
-    assert len(out) == 3 and list(a) == CURATED_SCHEMA.names
-    assert a["address"] == "1640 CHASE LN B EL CAJON CA 92020"
-    assert round(a["lat"], 3) == 32.770 and round(a["lon"], 3) == -116.937    # from State Plane feet
-    assert a["total_assessed_value"] == 153676 and a["other_assessed_value"] == 0
+    assert len(out) == 3 and a["total_assessed_value"] == 153676 and a["other_assessed_value"] == 0
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 146676
     assert vet["homeowner_exemption"] == 0 and vet["other_exemption"] == 180671 and vet["total_taxable_value"] == 737796
     assert none["total_assessed_value"] == 0 and none["homeowner_exemption"] is None and none["total_tax"] is None
