@@ -1,24 +1,32 @@
-"""Sacramento assessor API JSON per parcel -> raw.db (plain requests: the firewall rejects curl_cffi)."""
+"""Sacramento assessor API per parcel: values, characteristics, parcel info, zoning -> raw.db (plain requests)."""
+
+import json
 
 import duckdb
 
 from parcelroll.scrape import BLOCKED, scrape_parcels
+
+PARTS = {"values": "{apn}/assessmentvaluescurrentyear", "chars": "{apn}/buildingcharacteristics",
+         "parcel": "public/{apn}", "zones": "{apn}/zones"}
 
 
 def run(county, limit=None):
     url = county.get("roll_url")
 
     def fetch(s, apn):
-        r = s.get(f"{url}/{apn}/assessmentvaluescurrentyear", timeout=45)
-        if r.status_code in BLOCKED or "Request Rejected" in r.text[:200]:    # firewall page
-            return "blocked", r.text[:200]
-        values = r.json()
-        return ("ok" if values.get("ParcelNumber") else "no_data"), r.text
+        body = {}
+        for part, path in PARTS.items():
+            r = s.get(f"{url}/{path.format(apn=apn)}", timeout=45)
+            if r.status_code in BLOCKED or "Request Rejected" in r.text[:200]:    # firewall page
+                return "blocked", r.text[:200]
+            if r.status_code != 200:
+                return "error", f"{part}: HTTP {r.status_code}: {r.text[:200]}"
+            body[part] = r.json()
+        return ("ok" if body["values"].get("ParcelNumber") else "no_data"), json.dumps(body)
 
     scrape_parcels(county, parcel_list(county), fetch, limit=limit)
 
 
 def parcel_list(county):
-    """APNs from parcels.parquet."""
     path = (county.inventory_dir / "parcels.parquet").as_posix()
     return [r[0] for r in duckdb.sql(f"SELECT apn FROM '{path}' ORDER BY apn").fetchall()]
