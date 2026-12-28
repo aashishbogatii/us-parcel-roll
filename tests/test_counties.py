@@ -193,7 +193,7 @@ def test_sacramento_parcels_and_parser():
 
 def test_alameda_parser():
     c = get_county("CA/alameda")
-    base = dict.fromkeys(["CLCALand", "CLCAImps", "OTEX"], 0.0)
+    base = {**dict.fromkeys(["CLCALand", "CLCAImps", "OTEX"], 0.0), "UseCode": "1100", "TRAPrimary": "17001"}
     rows = [    # real row, duplicate, no roll data
         {**base, "APN": "15-1338-24", "SitusAddress": "1049 61ST ST OAKLAND 94608", "CENTROID_X": -13612305.791959,
          "CENTROID_Y": 4557425.53157304, "Land": 467989.0, "Imps": 1091974.0, "HOEX": 7000.0, "TotalNetValue": 1552963.0},
@@ -204,10 +204,11 @@ def test_alameda_parser():
     ]
     pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
     c.module("parser").run(c)
-    out = read(c.curated_file)
-    assert len(out) == 1 and out[0]["apn"] == "15-1338-24" and out[0]["address"] == "1049 61ST ST OAKLAND 94608"
-    assert round(out[0]["lat"], 4) == 37.8441 and round(out[0]["lon"], 4) == -122.2814       # from Web Mercator
-    assert out[0]["total_assessed_value"] == 1559963 and out[0]["total_taxable_value"] == 1552963
+    p, a = read(c.curated("parcels")), read(c.curated("assessments_final"))
+    assert len(p) == len(a) == 1 and p[0]["apn"] == "15-1338-24" and p[0]["address"] == "1049 61ST ST OAKLAND 94608"
+    assert round(p[0]["lat"], 4) == 37.8441 and round(p[0]["lon"], 4) == -122.2814       # from Web Mercator
+    assert p[0]["land_use_code"] == "1100" and p[0]["tax_rate_area"] == "17001"
+    assert a[0]["total_assessed_value"] == 1559963 and a[0]["total_taxable_value"] == 1552963
 
 
 def test_san_diego_parser():
