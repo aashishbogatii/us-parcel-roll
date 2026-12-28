@@ -2,7 +2,7 @@
 
 A column is left empty (null) when a county doesn't publish it; values are never estimated.
 
-curated/state=XX/county=Y/year=YYYY/
+curated/<state>/<county>/<year>/
     parcels.parquet                  one row per parcel
     assessments_mailed.parquet       one row per parcel: first notice values (only counties with stages)
     assessments_certified.parquet    one row per parcel: values after the assessor's appeals (only counties with stages)

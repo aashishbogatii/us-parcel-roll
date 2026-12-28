@@ -72,10 +72,10 @@ class County:
         return importlib.import_module(f"scrapers.{self.state}.{self.county}.{name}")
 
     def folder(self, layer, by_year=True):
-        """data/<layer>/state=CA/county=orange/year=2026/ (created if missing)."""
-        path = data_root() / layer / f"state={self.state}" / f"county={self.county}"
+        """data/<layer>/CA/orange/2026/ (created if missing)."""
+        path = data_root() / layer / self.state / self.county
         if by_year:
-            path = path / f"year={self.year}"
+            path = path / str(self.year)
         path.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -92,7 +92,7 @@ class County:
         return self.folder("curated") / "assessment.parquet"
 
     def curated(self, name):
-        """curated/.../year=2026/<name>.parquet, e.g. county.curated("parcels") (see schema.py)"""
+        """curated/.../2026/<name>.parquet, e.g. county.curated("parcels") (see schema.py)"""
         return self.folder("curated") / f"{name}.parquet"
 
 

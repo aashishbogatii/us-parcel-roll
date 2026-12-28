@@ -91,7 +91,7 @@ def arrow(con, sql):
 
 
 def run(county):
-    # hive_partitioning off: the folder's year=2026 must not replace the files' own year column
+    # hive_partitioning off: folder names must never replace the files' own columns (e.g. year)
     raw = lambda name: f"read_parquet('{(county.raw_dir / f'{name}.parquet').as_posix()}', hive_partitioning = false)"
     fips = county.county_fips
     con = duckdb.connect()

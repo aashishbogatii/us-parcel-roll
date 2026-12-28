@@ -23,9 +23,9 @@ def read(path):
 
 def test_paths(tmp_path):
     c = get_county("CA/orange")
-    assert c.inventory_dir == tmp_path / "inventory" / "state=CA" / "county=orange"           # not by year
-    assert c.raw_dir == tmp_path / "raw" / "state=CA" / "county=orange" / "year=2026"
-    assert c.curated_file == tmp_path / "curated" / "state=CA" / "county=orange" / "year=2026" / "assessment.parquet"
+    assert c.inventory_dir == tmp_path / "inventory" / "CA" / "orange"           # not by year
+    assert c.raw_dir == tmp_path / "raw" / "CA" / "orange" / "2026"
+    assert c.curated_file == tmp_path / "curated" / "CA" / "orange" / "2026" / "assessment.parquet"
     assert c.county_fips == "06059" and get_county("CA/orange", year=2027).year == 2027
 
 
