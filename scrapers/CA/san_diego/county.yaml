@@ -1,0 +1,14 @@
+state: CA
+county: san_diego
+county_name: San Diego County
+county_fips: "06073"
+year: 2026
+
+parcels:
+  source_url: https://geo.sandag.org/server/rest/services/Hosted/Parcels/FeatureServer/0
+  concurrency: 4
+
+roll_url: https://www.sdarcc.gov/bin/cosd/parcel-request    # assessor 2026 secured roll search (JSON)
+
+scrape:
+  rate: 6                       # req/s; at 10 ~10-15% of connections were dropped (no HTTP error); ~90/s got 403 for ~5 min
