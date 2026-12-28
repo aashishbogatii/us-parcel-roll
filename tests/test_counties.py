@@ -150,26 +150,43 @@ def test_sacramento_parcels_and_parser():
     (c.inventory_dir / "ParcelCentroids.csv").write_text(
         "OBJECTID,GIS APN,PSD APN,X,Y,Longitude,Latitude,APN Dashed,x,y\n"
         "149133,22506210020000,22506210020000,0,0,-121.50852329,38.61776288,225-0621-002,0,0\n"
-        "1,00703520130000,00703520130001,0,0,-121.4,38.5,007-0352-013,0,0\n")              # condo unit, no address
-    (c.inventory_dir / "Parcels.csv").write_text(
-        "OBJECTID,APN,Street Number,Street Name,City,Zip\n1,22506210020000,2055,LAS COCHES WAY,SACRAMENTO,95833\n")
+        "1,00703520130000,00703520130001,0,0,-121.4,38.5,007-0352-013,0,0\n")
     c.module("parcels").run(c)
-    parcels = {p["apn"]: p for p in read(c.inventory_dir / "parcels.parquet")}
-    assert parcels["22506210020000"]["address"] == "2055 LAS COCHES WAY SACRAMENTO CA 95833"
-    assert parcels["00703520130001"]["address"] is None and parcels["00703520130001"]["lat"] == 38.5
+    assert [p["apn"] for p in read(c.inventory_dir / "parcels.parquet")] == ["00703520130001", "22506210020000"]
 
-    values = {"ParcelNumber": "22506210020000", "RollYear": "2026", "Land": 53778, "Structure": 161370,   # real response
-              "PersonalProperty": 0, "Fixtures": 0, "HomeOwnerExemption": 7000, "OtherExemption": 0, "Total": 208148}
+    body = {"values": {"ParcelNumber": "22506210020000", "RollYear": "2026", "Land": 53778, "Structure": 161370,   # real response
+                       "PersonalProperty": 0, "Fixtures": 0, "HomeOwnerExemption": 7000, "OtherExemption": 0, "Total": 208148},
+            "chars": {"resChars": {"GARAGE_AREA": "273", "PARKING_SPACES": "1", "POOL_YN": "0", "BuildingCharacteristics": [
+                {"HOME_INSTANCE": "1", "TYPE_OF_HOME": "Primary", "TOTAL_LIVING_SQ_FT": "1102", "BEDROOM_COUNT": "3",
+                 "TOTAL_BATH_COUNT": "1.5", "YEAR_BUILT": "1960", "EFFECTIVE_YEAR_BUILT": "1960", "FINISHED_BASEMENT_AREA": "0"}]},
+                      "commChars": None},
+            "parcel": {"SitusAddress1": "3609 BAINBRIDGE DR", "SitusAddress2": "NORTH HIGHLANDS, CA 95660", "LotSize": 6098.0,
+                       "LandUseCode": "A1A00A", "TaxRateAreaCode": "59022", "NeighborhoodCode": "H9250",
+                       "DocumentDate": "2024-08-26T00:00:00", "DocumentBook": "20240826", "DocumentPage": "1120",
+                       "DocumentTypeDescription": "GRANT DEED/CORP. DEED/GIFT DEED/JNT TEN DEED",
+                       "Geometry": {"centroid": {"X": -121.38196, "Y": 38.69814}}},
+            "zones": [{"ZoningCode": "RD-5"}]}
+    comm = {**body, "values": {**body["values"], "ParcelNumber": "00703520130001"}, "parcel": {},
+            "chars": {"resChars": None, "commChars": {"BUILDING_SF": "1095507", "YEAR_BUILT_COMM": "2015",
+                                                      "NUMBER_OF_STORIES_COMM": "7", "QUALITY_CLASS": "GoodA"}}, "zones": []}
     db = sqlite3.connect(c.raw_dir / "raw.db")
     db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
-    db.execute("INSERT INTO raw VALUES ('22506210020000', 'ok', ?, '')", (zlib.compress(json.dumps(values).encode()),))
+    for apn, b in (("22506210020000", body), ("00703520130001", comm)):
+        db.execute("INSERT INTO raw VALUES (?, 'ok', ?, '')", (apn, zlib.compress(json.dumps(b).encode())))
     db.commit()
     db.close()
     c.module("parser").run(c)
-    out = read(c.curated_file)[0]
-    assert out["address"] == "2055 LAS COCHES WAY SACRAMENTO CA 95833" and out["lat"] == 38.61776288
-    assert out["total_assessed_value"] == 215148 and out["homeowner_exemption"] == 7000
-    assert out["total_taxable_value"] == 208148                   # matches the API's "Total"
+    a = {r["apn"]: r for r in read(c.curated("assessments_final"))}["22506210020000"]
+    assert a["total_assessed_value"] == 215148 and a["homeowner_exemption"] == 7000 and a["total_taxable_value"] == 208148
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}["22506210020000"]
+    assert p["address"] == "3609 BAINBRIDGE DR, NORTH HIGHLANDS, CA 95660" and p["lat"] == 38.69814
+    assert (p["zoning"], p["land_use_code"], p["tax_rate_area"], p["neighborhood"], p["lot_sqft"]) == ("RD-5", "A1A00A", "59022", "H9250", 6098)
+    chars = {r["apn"]: r for r in read(c.curated("characteristics"))}
+    h, b = chars["22506210020000"], chars["00703520130001"]
+    assert (h["living_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["pool"]) == (1102, 1.5, 1960, 273, False)
+    assert (b["building_sqft"], b["stories"], b["grade"], b["living_sqft"]) == (1095507, 7, "GoodA", None)
+    s = read(c.curated("sales"))
+    assert len(s) == 1 and str(s[0]["sale_date"]) == "2024-08-26" and s[0]["document_number"] == "202408261120"
 
 
 def test_alameda_parser():
@@ -294,19 +311,34 @@ def test_placer_parser():
         ("BilPersonalPropMHValue", "0"), ("ValueDescExempt1", "H HOMEOWNERS EXEMPTION"),
         ("BilledExemptionAmt1", "-7000"), ("ValueDescExempt2", ""), ("BilledExemptionAmt2", "0"),
         ("NETVALUE", "1059410"), ("TOTALTAX", "$15,123.24")])
+    row = lambda k, v: f'<tr> <td class="font-weight-bolder">{k}</td> <td>{v}</td> </tr>'
+    table = lambda cap, rows: f'<table><caption class="fs--25">{cap}</caption>' + "".join(row(k, v) for k, v in rows) + "</table>"
+    page = (table("Property Information", [("Assessor Parcel Number(APN)", "045-600-024-000"), ("Tax Rate Area(TRA)", "001054"),
+                                           ("Current Document Number", "2021R0072978"), ("Current Document Date", "6/2/2021"),
+                                           ("Property Type", "SINGLE FAM RES"), ("Lot Size(SqFt)", "21883.00")])
+            + table("Building Description", [("Building Seq. Number", "1"), ("Building Square Footage", "984"),
+                                             ("Number of units", "1"), ("Building Type", "Residence"), ("Garage Size", "400.00"),
+                                             ("Year Built", "1972"), ("Bedrooms", "3"), ("Full Baths", "2"), ("Half Baths", "1"),
+                                             ("FirePlaces", "1 "), ("Pools", "")]))
     db = sqlite3.connect(c.raw_dir / "raw.db")
     db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
-    db.execute("INSERT INTO raw VALUES ('045600024000', 'ok', ?, '')", (zlib.compress(bill.encode()),))
+    db.execute("INSERT INTO raw VALUES ('045600024000', 'ok', ?, '')", (zlib.compress(json.dumps({"bill": bill, "page": page}).encode()),))
     db.commit()
     db.close()
     c.module("parser").run(c)
-    out = {r["apn"]: r for r in read(c.curated_file)}
+    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
     a, b = out["045600024000"], out["017410073000"]
-    assert list(a) == CURATED_SCHEMA.names and a["address"] == "1 TEST ST ROSEVILLE CA 95678"
     assert a["land_assessed_value"] == 260100 and a["improvement_assessed_value"] == 806310 and a["total_assessed_value"] == 1066410
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 1059410
     assert a["total_tax"] == 15123.24
-    assert b["lat"] == 38.8 and b["land_assessed_value"] == 0 and b["homeowner_exemption"] is None and b["total_tax"] is None
+    assert b["land_assessed_value"] == 0 and b["homeowner_exemption"] is None and b["total_tax"] is None
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    assert p["045600024000"]["address"] == "1 TEST ST ROSEVILLE CA 95678" and p["017410073000"]["lat"] == 38.8
+    assert (p["045600024000"]["lot_sqft"], p["045600024000"]["land_use"], p["045600024000"]["tax_rate_area"]) == (21883, "SINGLE FAM RES", "001054")
+    h = read(c.curated("characteristics"))[0]
+    assert (h["living_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["fireplaces"], h["pool"]) == (984, 2.5, 1972, 400, 1, False)
+    s = read(c.curated("sales"))[0]
+    assert s["document_number"] == "2021R0072978" and str(s["sale_date"]) == "2021-06-02" and s["sale_price"] is None
 
 
 def test_san_joaquin_parser():
