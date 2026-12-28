@@ -11,4 +11,4 @@ parcels:                        # in data/inventory/state=XX/county=<slug>/
 roll_url: https://...
 
 scrape:
-  concurrency: 4
+  rate: 5                       # requests per second (all threads); bulk downloads use concurrency instead

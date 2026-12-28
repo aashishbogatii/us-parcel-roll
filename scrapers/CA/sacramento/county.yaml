@@ -11,4 +11,4 @@ parcels:
 roll_url: https://assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels
 
 scrape:
-  concurrency: 100               # ~1.25s per request
+  rate: 275                     # req/s; 100 threads ran ~277/s, 0 errors in those minutes (2026-12-01)
