@@ -57,8 +57,10 @@ def download(url, out, threads):
     print(f"  {len(pages):,} pages of {page}, {sum(map(len, todo)):,} to fetch")
 
     def fetch(a_b):
-        features = get(f"{url}/query", where=f"{oid} BETWEEN {a_b[0]} AND {a_b[1]}",
-                       outFields=",".join(f["name"] for f in fields), outSR=4326, geometryPrecision=6, f="geojson")["features"]
+        where, out_fields = f"{oid} BETWEEN {a_b[0]} AND {a_b[1]}", ",".join(f["name"] for f in fields)
+        if meta.get("type") == "Table":    # no shapes: geojson + outSR is refused
+            return [{**f["attributes"], "geometry": None} for f in get(f"{url}/query", where=where, outFields=out_fields, f="json")["features"]]
+        features = get(f"{url}/query", where=where, outFields=out_fields, outSR=4326, geometryPrecision=6, f="geojson")["features"]
         return [{**f["properties"], "geometry": json.dumps(f["geometry"]) if f["geometry"] else None} for f in features]
 
     with ThreadPoolExecutor(threads) as pool:
