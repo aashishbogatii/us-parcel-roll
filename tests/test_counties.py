@@ -8,6 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from parcelroll import scrape
 from parcelroll.config import CURATED_SCHEMA, REPO_ROOT, get_county
 
 
@@ -54,7 +55,7 @@ def test_orange_parser():
     pq.write_table(pa.Table.from_pylist([{"apn": "00103103", "address": "1 MAIN ST", "lat": 33.6, "lon": -117.7}]),
                    c.inventory_dir / "parcels.parquet")
     body = {"error": False, "errorMessage": None, "year": "2026", "data": {   # real response for 00103103
-        "apn": "00103103", "land_value": 519242, "improvement": 38318, "other_improvement": 0,
+        "apn": "00103103", "land_assessed_value": 519242, "improvement": 38318, "other_improvement": 0,
         "personal_property": 0, "gross_value": 557560, "net_value": 550560,
         "exemption_type": "7", "exemption_amount": 7000}}
     db = sqlite3.connect(c.raw_dir / "raw.db")
@@ -89,7 +90,7 @@ class FakeOC:
         apn = params["apn"]
         body = ({"error": True, "errorMessage": f"No data found for APN {apn}", "data": None, "year": None}
                 if apn in self.missing else {"error": False, "year": "2026", "data": {"apn": apn}})
-        return type("R", (), {"status_code": code, "headers": {"Retry-After": "0"}, "json": lambda s: body})()
+        return type("R", (), {"status_code": code, "text": json.dumps(body), "json": lambda s: body})()
 
 
 def orange_with(fake, monkeypatch, n_parcels=30):
@@ -98,6 +99,7 @@ def orange_with(fake, monkeypatch, n_parcels=30):
                              "lat": [1.0] * n_parcels, "lon": [1.0] * n_parcels}), c.inventory_dir / "parcels.parquet")
     scraper = c.module("scraper")
     monkeypatch.setattr(scraper.requests, "Session", fake.session)
+    monkeypatch.setattr(scrape, "PAUSE", 0)
     scraper.run(c)
     db = sqlite3.connect(c.raw_dir / "raw.db")
     return dict(db.execute("SELECT status, COUNT(*) FROM raw GROUP BY status").fetchall())
@@ -110,12 +112,13 @@ def test_orange_saves_ok_and_no_data(monkeypatch):
 def test_orange_rate_limit_is_retried(monkeypatch):
     fake = FakeOC(codes=[429, 503])                  # first two requests are rate limited
     assert orange_with(fake, monkeypatch) == {"ok": 30}
-    assert fake.requests == 32                       # 30 parcels + 2 retries
+    assert fake.requests == 32                       # 30 parcels + 2 retried at the end
 
 
-def test_orange_stops_when_still_blocked(monkeypatch):
+def test_orange_still_blocked_stays_error(monkeypatch):
     fake = FakeOC(codes=[429] * 1000)                # never recovers
-    assert orange_with(fake, monkeypatch) == {}
+    assert orange_with(fake, monkeypatch) == {"error": 30}
+    assert fake.requests == 120                      # 30 parcels + 3 retry rounds
 
 
 def test_sacramento_parcels_and_parser():
@@ -162,3 +165,323 @@ def test_alameda_parser():
     assert len(out) == 1 and out[0]["apn"] == "15-1338-24" and out[0]["address"] == "1049 61ST ST OAKLAND 94608"
     assert round(out[0]["lat"], 4) == 37.8441 and round(out[0]["lon"], 4) == -122.2814       # from Web Mercator
     assert out[0]["total_assessed_value"] == 1559963 and out[0]["total_taxable_value"] == 1552963
+
+
+def test_san_diego_parser():
+    c = get_county("CA/san_diego")
+    base = dict.fromkeys(["situs_fraction", "situs_pre_dir", "situs_post_dir"], "")
+    empty = dict.fromkeys(["situs_street", "situs_suffix", "situs_suite", "situs_community", "situs_zip"], "")
+    rows = [    # real row, duplicate, disabled veteran, no value
+        {**base, "apn": "4982603900", "situs_address": 1640, "situs_street": "CHASE", "situs_suffix": "LN",
+         "situs_suite": "B", "situs_community": "EL CAJON", "situs_zip": "92020-8306", "x_coord": 6350492.6689,
+         "y_coord": 1860788.52469136, "asr_land": 49921, "asr_impr": 103755, "asr_total": 153676, "ownerocc": "Y"},
+        {**base, **empty, "apn": "4982603900", "situs_address": 0, "x_coord": 0.0, "y_coord": 0.0,
+         "asr_land": 1, "asr_impr": 1, "asr_total": 2, "ownerocc": None},
+        {**base, **empty, "apn": "2356111900", "situs_address": 0, "x_coord": 6350492.0, "y_coord": 1860788.0,
+         "asr_land": 189635, "asr_impr": 728832, "asr_total": 918467, "ownerocc": "Y"},
+        {**base, **empty, "apn": "4507902200", "situs_address": 0, "x_coord": 6350492.0, "y_coord": 1860788.0,
+         "asr_land": 0, "asr_impr": 0, "asr_total": 0, "ownerocc": None},
+    ]
+    pq.write_table(pa.Table.from_pylist(rows), c.inventory_dir / "arcgis_parcels.parquet")
+    c.module("parcels").parcel_list(c)
+    assert c.module("scraper").parcel_list(c) == ["2356111900", "4982603900"]    # 4507902200 has no value
+    roll = lambda apn, land, impr, ex, net: {"Parcel_number": apn, "Assessment_year": "2026", "Land_Value": land,
+                                             "Improvements_Value": impr, "Fixtures_value": 0, "Personal_property_value": 0,
+                                             "Total_assessed_value": land + impr, "Total_exemptions_value": ex,
+                                             "Net_taxable_value": net}
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    for v in [roll("4982603900", 49921, 103755, 7000, 146676), roll("2356111900", 189635, 728832, 180671, 737796)]:
+        db.execute("INSERT INTO raw VALUES (?, 'ok', ?, '')", (v["Parcel_number"], zlib.compress(json.dumps(v).encode())))
+    db.commit()
+    db.close()
+    c.module("parser").run(c)
+    out = {r["apn"]: r for r in read(c.curated_file)}
+    a, vet, none = out["4982603900"], out["2356111900"], out["4507902200"]
+    assert len(out) == 3 and list(a) == CURATED_SCHEMA.names
+    assert a["address"] == "1640 CHASE LN B EL CAJON CA 92020"
+    assert round(a["lat"], 3) == 32.770 and round(a["lon"], 3) == -116.937    # from State Plane feet
+    assert a["total_assessed_value"] == 153676 and a["other_assessed_value"] == 0
+    assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 146676
+    assert vet["homeowner_exemption"] == 0 and vet["other_exemption"] == 180671 and vet["total_taxable_value"] == 737796
+    assert none["total_assessed_value"] == 0 and none["homeowner_exemption"] is None and none["total_tax"] is None
+
+
+def test_riverside_parser():
+    c = get_county("CA/riverside")
+    square = json.dumps({"type": "Polygon", "coordinates": [[[-117.2, 33.8], [-117.1, 33.8], [-117.1, 33.9], [-117.2, 33.9], [-117.2, 33.8]]]})
+    blank = dict.fromkeys(["STREET_PREDIRECTION", "STREET_TYPE", "STREET_SUFFIX", "UNIT_NUMBER"], "")
+    parcels = [    # real situs, duplicate without geometry
+        {**blank, "APN": "320233005", "STREET_NUMBER": 569, "STREET_NAME": "CAMINO LOS GALLOS", "CITY": "PERRIS", "ZIP_CODE": "92571", "geometry": square},
+        {**blank, "APN": "320233005", "STREET_NUMBER": None, "STREET_NAME": "", "CITY": "", "ZIP_CODE": "", "geometry": None},
+    ]
+    condos = [{**blank, "APN": "673131025", "STREET_NUMBER": 34040, "STREET_NAME": "DATE PALM", "STREET_TYPE": "DR",
+               "CITY": "CATHEDRAL CITY", "ZIP_CODE": "92234", "geometry": square}]
+    for name, rows in [("parcels_crest", parcels), ("condos_crest", condos)]:
+        pq.write_table(pa.Table.from_pylist(rows), c.inventory_dir / f"{name}.parquet")
+    c.module("parcels").parcel_list(c)
+    assert c.module("scraper").parcel_list(c) == ["320233005", "673131025"]
+    detail = lambda kind, name, part, now, before: {"ValueTypeClassDescr": kind, "ValueTypeDescr": name,
+                                                    "Attribute1Formatted": part, "810569804": now, "810111656": before}
+    tenant = lambda part, value: {"ValueTypeClassDescr": "Assessed" if part else "Taxable", "ValueTypeDescr": "Roll Value" if part else
+                                  "Net Taxable Value", "Attribute1Formatted": part, "811410525": value}
+    history = {    # 111192003: tenant's business account (with tenant structures), 2026 annual, 2025 annual; double spaces as sent
+        "records": [{"asmtid": 811410525, "taxyear": 2026, "eventtype": "Annual", "asmttype": "Original "},
+                    {"asmtid": 810569804, "taxyear": 2026, "eventtype": "Annual", "asmttype": "Original "},
+                    {"asmtid": 810111656, "taxyear": 2025, "eventtype": "Annual", "asmttype": "Original "}],
+        "detail": [tenant("Personal  Property", 74662), tenant("Structures", 13775), tenant("", 88437),
+                   detail("Assessed", "Roll Value", "Land", 65512, 64228),
+                   detail("Assessed", "Roll Value", "Structures", 110111, 107952),
+                   detail("Exemption", "Homeowners  Exemption", "", 7000, 7000),
+                   detail("Taxable", "Net Taxable Value", "", 167623, 164180)]}    # 1,000 exemption not listed
+    kept = c.module("scraper").roll_year(history, 2026)
+    assert [r["taxyear"] for r in kept["records"]] == [2026, 2026] and "810111656" not in kept["detail"][3]
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    db.execute("INSERT INTO raw VALUES ('320233005', 'ok', ?, '')", (zlib.compress(json.dumps(kept).encode()),))
+    db.execute("INSERT INTO raw VALUES ('673131025', 'no_data', NULL, '')")
+    db.commit()
+    db.close()
+    c.module("parser").run(c)
+    out = {r["apn"]: r for r in read(c.curated_file)}
+    assert len(out) == 2 and list(out["320233005"]) == CURATED_SCHEMA.names
+    a, b = out["320233005"], out["673131025"]
+    assert a["address"] == "569 CAMINO LOS GALLOS PERRIS CA 92571" and b["address"] == "34040 DATE PALM DR CATHEDRAL CITY CA 92234"
+    assert -117.2 < a["lon"] < -117.1 and 33.8 < a["lat"] < 33.9
+    assert a["land_assessed_value"] == 65512 and a["improvement_assessed_value"] == 110111 and a["total_assessed_value"] == 175623
+    assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 1000 and a["total_taxable_value"] == 167623
+    assert a["total_tax"] is None and b["land_assessed_value"] is None and b["total_taxable_value"] is None
+
+
+def test_placer_parser():
+    c = get_county("CA/placer")
+    pq.write_table(pa.Table.from_pylist([
+        {"apn": "045600024000", "address": "1 TEST ST ROSEVILLE CA 95678", "lat": 38.7, "lon": -121.3, "taxable": True},
+        {"apn": "017410073000", "address": None, "lat": 38.8, "lon": -121.2, "taxable": False},    # common area, no bill
+    ]), c.inventory_dir / "parcels.parquet")
+    pq.write_table(pa.Table.from_pylist([
+        {"Asmt": "045600024000", "LandValue": 260100, "Structure": 806310},
+        {"Asmt": "017410073000", "LandValue": 0, "Structure": 0},
+    ]), c.inventory_dir / "public_parcels.parquet")
+    span = lambda k, v: f'<span id="{k}" class="col">{v}</span>'
+    bill = "".join(span(k, v) for k, v in [    # real bill, 045-600-024-000, 2026-27
+        ("ASMT", "045-600-024-000"), ("FiscalYearFrom", "2026"), ("BilMarketLandValue", "260100"), ("BilFixedImprValue", "0"),
+        ("BilGrowingImprValue", "0"), ("BilStructuralImprValue", "806310"), ("BilPersonalPropValue", "0"),
+        ("BilPersonalPropMHValue", "0"), ("ValueDescExempt1", "H HOMEOWNERS EXEMPTION"),
+        ("BilledExemptionAmt1", "-7000"), ("ValueDescExempt2", ""), ("BilledExemptionAmt2", "0"),
+        ("NETVALUE", "1059410"), ("TOTALTAX", "$15,123.24")])
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    db.execute("INSERT INTO raw VALUES ('045600024000', 'ok', ?, '')", (zlib.compress(bill.encode()),))
+    db.commit()
+    db.close()
+    c.module("parser").run(c)
+    out = {r["apn"]: r for r in read(c.curated_file)}
+    a, b = out["045600024000"], out["017410073000"]
+    assert list(a) == CURATED_SCHEMA.names and a["address"] == "1 TEST ST ROSEVILLE CA 95678"
+    assert a["land_assessed_value"] == 260100 and a["improvement_assessed_value"] == 806310 and a["total_assessed_value"] == 1066410
+    assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 1059410
+    assert a["total_tax"] == 15123.24
+    assert b["lat"] == 38.8 and b["land_assessed_value"] == 0 and b["homeowner_exemption"] is None and b["total_tax"] is None
+
+
+def test_san_joaquin_parser():
+    c = get_county("CA/san_joaquin")
+    pq.write_table(pa.Table.from_pylist([
+        {"apn": "263220020000", "address": "19100 W CORRAL HOLLOW RD TRACY CA 95377", "lat": 37.6, "lon": -121.5},
+        {"apn": "001140010000", "address": None, "lat": 38.1, "lon": -121.3},    # no bill
+    ]), c.inventory_dir / "parcels.parquet")
+    arcgis = dict(VALUE_ROLL_YEAR="2026", FIXED_EQUIP_VALUE=0, PERS_PROP_VALUE=0)
+    pq.write_table(pa.Table.from_pylist([
+        {**arcgis, "MPTS_ASMT_NUMBER": "263220020000", "LAND_VALUE": 215294, "STRUCTURE_VALUE": 281540, "TREE_VINE_VALUE": 0},
+        {**arcgis, "MPTS_ASMT_NUMBER": "001140010000", "LAND_VALUE": 397377, "STRUCTURE_VALUE": 76377, "TREE_VINE_VALUE": 194985},
+    ]), c.inventory_dir / "arcgis_parcels.parquet")
+    span = lambda k, v: f'<span id="{k}" class="col">{v}</span>'
+    bill = "".join(span(k, v) for k, v in [    # real bill, 263-220-020-000, 2026-27
+        ("FiscalYearFrom", "2026"), ("ASMT", "263-220-020-000"), ("BilMarketLandValue", "215294"),
+        ("BilFixedImprValue", "0"), ("BilGrowingImprValue", "0"), ("BilStructuralImprValue", "281540"),
+        ("BilPersonalPropValue", "0"), ("BilPersonalPropMHValue", "0"), ("ValueDescExempt1", "HOMEOWNERS EXEMPTION   "),
+        ("BilledExemptionAmt1", "-7000"), ("NETVALUE", "489834"), ("TOTALTAX", "$5,205.02")])
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    db.execute("INSERT INTO raw VALUES ('263220020000', 'ok', ?, '')", (zlib.compress(bill.encode()),))
+    db.commit()
+    db.close()
+    c.module("parser").run(c)
+    out = {r["apn"]: r for r in read(c.curated_file)}
+    a, b = out["263220020000"], out["001140010000"]
+    assert a["total_assessed_value"] == 496834 and a["homeowner_exemption"] == 7000
+    assert a["total_taxable_value"] == 489834 and a["total_tax"] == 5205.02
+    assert b["land_assessed_value"] == 397377 and b["improvement_assessed_value"] == 271362 and b["total_tax"] is None    # from ArcGIS
+
+
+def test_santa_clara_parser():
+    c = get_county("CA/santa_clara")
+    pq.write_table(pa.Table.from_pylist([
+        {"apn": "27715017", "address": "382 RICHMOND AV SAN JOSE CA 95128", "lat": 37.32, "lon": -121.92},
+        {"apn": "00101001", "address": None, "lat": 37.4, "lon": -122.1},    # no bill
+    ]), c.inventory_dir / "parcels.parquet")
+    rows = [["Land", "$780,861.00", "", ""], ["Improvements", "$373,695.00", "", ""],    # real bill, 277-15-017, 2026-27
+            ["Personal Property", "$0.00", "", ""], ["Less Home Owner's Exemption", "$7,000.00", "", ""],
+            ["Other Exemption", "$0.00", "", ""],
+            ["Total Land and Improvements (Details Below)", "$1,154,556.00", "0.0037%", "$42.71"],
+            ["Total Land, Improvements, Personal Property (Details Below)", "$1,147,556.00", "1.2870%", "$14,768.99"],
+            ["Special Assessments (Details Below)", "", "", "$1,281.10"], ["Rounding Adjustment", "", "", "$0.00"],
+            ["Total Taxes", "", "", "$16,092.80"]]
+    popup = json.dumps({"popupData": json.dumps({"popupDataTables": [{"header": None, "rows": rows}]})})
+    items = [{"title": "APN: 277-15-017 - 2026/2027 Annual Tax Bill - Installment 1",
+              "details": [{"description": "_heading2__popup_View Bill Detail", "value": popup}]}]
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    db.execute("INSERT INTO raw VALUES ('27715017', 'ok', ?, '')", (zlib.compress(json.dumps(items).encode()),))
+    db.commit()
+    db.close()
+    c.module("parser").run(c)
+    out = {r["apn"]: r for r in read(c.curated_file)}
+    a, b = out["27715017"], out["00101001"]
+    assert a["land_assessed_value"] == 780861 and a["improvement_assessed_value"] == 373695 and a["total_assessed_value"] == 1154556
+    assert a["homeowner_exemption"] == 7000 and a["total_taxable_value"] == 1147556 and a["total_tax"] == 16092.80
+    assert b["land_assessed_value"] is None and b["lat"] == 37.4
+
+
+def test_scrape_parcels(monkeypatch, capsys):
+    """Shared loop: saves statuses, pauses on a block, retries errors at the end, honours --limit."""
+    monkeypatch.setattr(scrape, "PAUSE", 0.2)
+    c = get_county("CA/san_diego")
+    c.cfg["scrape"] = {"rate": 200}
+    calls = []
+
+    def fetch(session, apn):
+        calls.append(apn)
+        if apn == "3" and calls.count("3") == 1:
+            return "blocked", "HTTP 403"
+        if apn == "4" and calls.count("4") == 1:
+            raise ConnectionError("reset")
+        return ("no_data", None) if apn == "5" else ("ok", f"body {apn}")
+
+    scrape.scrape_parcels(c, [str(i) for i in range(10)], fetch, new_session=lambda: None, limit=8)
+    assert "blocked: all requests pause 0.0 min, then 140.0 req/s" in capsys.readouterr().out    # a block lowers the rate
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    rows = dict(db.execute("SELECT apn, status FROM raw").fetchall())
+    assert len(rows) == 8 and "8" not in rows                          # --limit
+    assert rows["3"] == rows["4"] == "ok" and rows["5"] == "no_data"   # block and error retried
+    assert zlib.decompress(db.execute("SELECT body FROM raw WHERE apn = '1'").fetchone()[0]) == b"body 1"
+
+
+def test_scrape_parcels_slows_down_on_errors(monkeypatch, capsys):
+    """10% of a batch failing (no HTTP status, e.g. dropped connections) lowers the rate; the parcels are retried."""
+    c = get_county("CA/san_diego")
+    c.cfg["scrape"] = {"rate": 200}
+    seen = set()
+
+    def fetch(session, apn):
+        if int(apn) % 10 == 0 and apn not in seen:
+            seen.add(apn)
+            raise ConnectionError("remote end closed connection")
+        return "ok", apn
+
+    scrape.scrape_parcels(c, [str(i) for i in range(100)], fetch, new_session=lambda: None)
+    assert "10% errors in the last batch: slowing to 140.0 req/s" in capsys.readouterr().out
+    assert sqlite3.connect(c.raw_dir / "raw.db").execute("SELECT count(*) FROM raw WHERE status = 'ok'").fetchone()[0] == 100
+
+
+def test_cook_parser():
+    """Market value: AV / level for class 2, scraped for class 6 (land/building only for the latest stage);
+    one assessments file per stage; parcels, characteristics and sales from the open data columns."""
+    from parcelroll import schema
+    c = get_county("IL/cook")
+    s = lambda rows: pa.Table.from_pylist([{k: (None if v is None else str(v)) for k, v in r.items()} for r in rows])
+    av = dict.fromkeys(["certified_land", "certified_bldg", "certified_tot", "certified_hie",
+                        "board_land", "board_bldg", "board_tot", "board_hie"])
+    pq.write_table(s([
+        {**av, "pin": "A", "class": "203", "mailed_land": 9360, "mailed_bldg": 29640, "mailed_tot": 39000, "mailed_hie": 0,
+         "certified_land": 9360, "certified_bldg": 29640, "certified_tot": 39000, "certified_hie": 0},
+        {**av, "pin": "B", "class": "663", "mailed_land": 300, "mailed_bldg": 900, "mailed_tot": 1200, "mailed_hie": 0,
+         "certified_land": 200, "certified_bldg": 900, "certified_tot": 1100, "certified_hie": 0},
+        {**av, "pin": "C", "class": "EX", "mailed_land": 0, "mailed_bldg": 0, "mailed_tot": 0, "mailed_hie": 0},
+    ]), c.raw_dir / "assessed_values.parquet")
+    pq.write_table(s([{"pin": p, "class": k, "lat": 41.9, "lon": -87.7, "tax_code": "16001", "nbhd_code": "16100"}
+                      for p, k in (("A", "203"), ("B", "663"), ("C", "EX"))]), c.raw_dir / "parcel_universe.parquet")
+    pq.write_table(s([{"pin": "A", "prop_address_full": "101 S HI-LUSI AVE", "prop_address_city_name": "MOUNT PROSPECT",
+                       "prop_address_zipcode_1": "60056"}]), c.raw_dir / "addresses.parquet")
+    pq.write_table(s([{"pin": "A", "card": "1.0", "char_type_resd": "1 Story", "char_yrblt": "1955", "char_bldg_sf": "1200",
+                       "char_land_sf": "8000", "char_beds": "3", "char_fbath": "1", "char_hbath": "1", "char_apts": "None",
+                       "char_cnst_qlty": "Average", "char_repair_cnd": "Average", "char_gar1_size": "2 cars",
+                       "char_bsmt": "Full", "char_frpl": "1.0"}]), c.raw_dir / "residential.parquet")
+    pq.write_table(s([{"pin": "D", "card": "1", "char_yrblt": "2001", "char_unit_sf": "900", "char_bedrooms": "2",
+                       "char_full_baths": "2", "char_half_baths": None, "is_parking_space": "false", "is_common_area": "false"},
+                      {"pin": "E", "card": "1", "char_yrblt": "2001", "char_unit_sf": None, "char_bedrooms": None,
+                       "char_full_baths": None, "char_half_baths": None, "is_parking_space": "true", "is_common_area": "false"}]),
+                   c.raw_dir / "condos.parquet")
+    pq.write_table(s([{"pin": p, "sale_date": "2025-04-28T00:00:00.000", "sale_price": "1800000", "doc_no": "2512110008",
+                       "num_parcels_sale": "2.0", "deed_type": "Trustee", "mydec_deed_type": None} for p in ("A", "B")]),
+                   c.raw_dir / "sales.parquet")
+    columns = [col for col, _ in c.module("parser").COMMERCIAL_COLUMNS.values()]
+    work = {**dict.fromkeys(columns), "pins": "B", "township": "Elk Grove", "bldgsf": "27346.0", "landsf": "48144.0", "investmentrating": "a",
+            "property_type_use": "Retail-Big Box Retail", "tot_units": None, "vacancy": "0.1", "caprate": "0.085",
+            "noi": "300000.5", "finalmarketvalue": "3869000.0"}
+    pq.write_table(s([{**work, "keypin": "B", "year": "2022", "yearbuilt": "1990.0", "finalmarketvalue": "1.0"},
+                      {**work, "keypin": "B", "year": "2025", "yearbuilt": "2014.0"}]), c.raw_dir / "commercial.parquet")
+    (c.raw_dir / "class_dict.csv").write_text("class_code,class_desc\n203,One story residence\n", encoding="utf-8")
+    row = lambda *cells: "<tr>" + "".join(f"<td class=DataletData>{x}</td>" for x in cells) + "</tr>"
+    side = lambda k, v: f'<tr><td class="DataletSideHeading">{k}</td><td class="DataletData">{v}</td></tr>'
+    body = {"summary": row("Year", "Process Name", "Total MV", "Land AV", "Bldg AV", "Total AV")
+                       + row("2026", "CCAOFINAL", "$11,000", "$200", "$900", "$1,100")
+                       + row("2026", "CCAOVALUE", "$12,000", "$300", "$900", "$1,200")
+                       + row("2025", "BORVALUE", "$9,000", "$100", "$800", "$900"),
+            "current": side("Tax Year", "2026") + side("Process Name", "CCAOFINAL")
+                       + side("Land MV", "$2,000") + side("Building MV", "$9,000")}
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    db.execute("INSERT INTO raw VALUES ('B', 'ok', ?, '')", (zlib.compress(json.dumps(body).encode()),))
+    db.commit()
+    c.module("parser").run(c)
+
+    mailed = {r["apn"]: r for r in read(c.curated("assessments_mailed"))}
+    certified = {r["apn"]: r for r in read(c.curated("assessments_certified"))}
+    assert list(mailed["A"]) == schema.ASSESSMENTS.names and len(mailed) == 3 and len(certified) == 2
+    assert read(c.curated("assessments_final")) == []
+    a = certified["A"]
+    assert (a["land_market_value"], a["improvement_market_value"], a["total_market_value"]) == (93600, 296400, 390000)
+    b = certified["B"]
+    assert (b["land_market_value"], b["improvement_market_value"], b["total_market_value"]) == (2000, 9000, 11000)
+    b = mailed["B"]    # different values from the latest stage: only the total is known
+    assert (b["land_market_value"], b["improvement_market_value"], b["total_market_value"]) == (None, None, 12000)
+    assert mailed["C"]["total_market_value"] is None and mailed["C"]["total_assessed_value"] == 0
+
+    parcels = {r["apn"]: r for r in read(c.curated("parcels"))}
+    assert parcels["A"]["address"] == "101 S HI-LUSI AVE, MOUNT PROSPECT, IL 60056"
+    assert parcels["A"]["land_use"] == "One story residence" and parcels["A"]["lot_sqft"] == 8000
+    assert parcels["B"]["address"] is None and parcels["A"]["tax_rate_area"] == "16001"
+    assert parcels["B"]["lot_sqft"] == 48144    # commercial worksheet land area
+    chars = {r["apn"]: r for r in read(c.curated("characteristics"))}
+    assert set(chars) == {"A", "B", "D"}    # parking space left out
+    b = chars["B"]    # commercial building: newest worksheet
+    assert (b["building_sqft"], b["living_sqft"], b["year_built"], b["grade"]) == (27346, None, 2014, "A")
+    assert b["building_type"] == "Retail-Big Box Retail" and chars["A"]["building_sqft"] is None
+    assert not c.curated("commercial_valuations").exists()
+    assert chars["A"]["bathrooms"] == 1.5 and chars["A"]["stories"] == 1 and chars["A"]["garage_spaces"] == 2
+    assert chars["A"]["units"] == 1 and chars["A"]["basement_type"] == "Full" and chars["A"]["building_number"] == 1
+    assert chars["A"]["fireplaces"] == 1 and chars["D"]["fireplaces"] is None
+    assert chars["D"]["living_sqft"] == 900 and chars["D"]["bathrooms"] == 2
+    sales = read(c.curated("sales"))
+    assert len(sales) == 2 and str(sales[0]["sale_date"]) == "2025-04-28" and sales[0]["num_parcels"] == 2
+    assert sales[0]["document_number"] == "2512110008" and sales[0]["deed_type"] == "Trustee"
+
+
+def test_scrape_parcels_stops_when_site_is_down(monkeypatch, capsys):
+    """3 batches in a row with 50%+ errors stop the run with a warning instead of pausing for hours."""
+    monkeypatch.setattr(scrape, "PAUSE", 0)
+    c = get_county("CA/san_diego")
+    c.cfg["scrape"] = {"rate": 200}
+    calls = []
+
+    def fetch(session, apn):
+        calls.append(apn)
+        raise ConnectionError("down")
+
+    scrape.scrape_parcels(c, [str(i) for i in range(200)], fetch, new_session=lambda: None)    # 1 batch per round
+    out = capsys.readouterr().out
+    assert "3 batches in a row with 50%+ errors; stopping" in out and "WARNING: 200 parcels not fetched" in out
+    assert len(calls) == 600    # first run + 2 retry rounds, then stopped (no 3rd retry round)
+
