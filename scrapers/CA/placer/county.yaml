@@ -1,0 +1,14 @@
+state: CA
+county: placer
+county_name: Placer County
+county_fips: "06061"
+year: 2026
+
+parcels:
+  source_url: https://services6.arcgis.com/PArfeTGcwA9RGNzN/arcgis/rest/services/Public_Parcels/FeatureServer/0
+  concurrency: 4
+
+roll_url: https://apps.mptsweb.com/TaxBillv2/Default.aspx    # HTML tax bill (Megabyte)
+
+scrape:
+  rate: 6                       # req/s; 50 threads ~6-8/s; 100 threads mixed up bills (same server as San Joaquin)
