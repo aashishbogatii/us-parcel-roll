@@ -4,7 +4,11 @@ county_name: Los Angeles County
 county_fips: "06037"
 year: 2026
 
-roll_url: https://public.gis.lacounty.gov/public/rest/services/LACounty_Cache/LACounty_Parcel/MapServer/0
+parcels:                        # values, exemptions, address, lat/lon (bulk)
+  source_url: https://public.gis.lacounty.gov/public/rest/services/LACounty_Cache/LACounty_Parcel/MapServer/0
+  concurrency: 4
+
+roll_url: https://portal.assessor.lacounty.gov/api    # Assessor portal: characteristics, zoning, transfers
 
 scrape:
-  concurrency: 4
+  rate: 10                      # parcels/s = 20 requests/s (2 per parcel); 40 requests/s tested, slower answers

@@ -30,24 +30,48 @@ def test_paths(tmp_path):
 
 
 def test_los_angeles_parser():
+    """ArcGIS values -> assessments_final; portal detail and ownership -> parcels, characteristics, sales."""
     c = get_county("CA/los_angeles")
     row = dict.fromkeys(["SitusFullAddress", "Roll_PersPropValue", "Roll_FixtureValue", "Roll_RealEstateExemp",
                          "Roll_PersPropExemp", "Roll_FixtureExemp"])
-    rows = [
-        {**row, "AIN": "1", "Roll_Year": "2026", "CENTER_LAT": 34.0, "CENTER_LON": -118.0,
+    pq.write_table(pa.Table.from_pylist([
+        {**row, "AIN": "1", "Roll_Year": "2026", "SitusFullAddress": "1 MAIN ST", "CENTER_LAT": 34.0, "CENTER_LON": -118.0,
          "Roll_LandValue": 100, "Roll_ImpValue": 50, "Roll_HomeOwnersExemp": 7, "Roll_RealEstateExemp": 3},
         {**row, "AIN": "1", "Roll_Year": "2026", "CENTER_LAT": 0.0, "CENTER_LON": 0.0,      # duplicate
          "Roll_LandValue": 1, "Roll_ImpValue": 1, "Roll_HomeOwnersExemp": 0},
         {**row, "AIN": "2", "Roll_Year": "2025", "CENTER_LAT": 0.0, "CENTER_LON": 0.0,      # other year
          "Roll_LandValue": 1, "Roll_ImpValue": 1, "Roll_HomeOwnersExemp": 0},
-    ]
-    pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
+    ]), c.raw_dir / "raw.parquet")
+    sub = lambda n, kind, design, sqft, beds: {"SubPartNumber": n, "DesignType1stDigit": kind, "DesignType2ndDigit": design,
+        "QualityClass": "D75D ", "NumOfUnits": "1" if beds != "0" else "0", "YearBuilt": "1972", "EffectiveYear": "1975",
+        "SqftMain": sqft, "NumOfBeds": beds, "NumOfBaths": beds}
+    body = {"detail": {"Parcel": {"UsableSqftLot": 8960, "SqftLot": 9051, "UseCode": "0100", "UseType": "Single Family Residence",
+                                  "ZoningPDB": "LARE9", "TaxRateArea": "00016", "Cluster": "02121", "SubParts": [
+                                      sub("0102", "Residential", "Single Family Residence", "1520", "3"),
+                                      sub("0202", "Commercial", "Office Building", "900", "0")]}},
+            "ownership": {"Parcel_OwnershipHistory": [
+                {"RecordingDate": "05/18/1998", "DocumentNumber": "0828662", "DTTSalePrice": "232002", "NumberOfParcels": "1",
+                 "DocumentTypeDesc": "Sale for Consideration - Full DTT   "},
+                {"RecordingDate": "01/11/2021", "DocumentNumber": "0043979", "DTTSalePrice": "9", "NumberOfParcels": "1",
+                 "DocumentTypeDesc": "File Correction"}]}}
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    db.execute("INSERT INTO raw VALUES ('1', 'ok', ?, '')", (zlib.compress(json.dumps(body).encode()),))
+    db.commit()
     c.module("parser").run(c)
-    out = read(c.curated_file)
-    assert list(out[0]) == CURATED_SCHEMA.names and len(out) == 1
-    assert out[0]["apn"] == "1" and out[0]["total_assessed_value"] == 150
-    assert out[0]["homeowner_exemption"] == 7 and out[0]["other_exemption"] == 3
-    assert out[0]["total_taxable_value"] == 140 and out[0]["total_tax"] is None
+
+    a = read(c.curated("assessments_final"))
+    assert len(a) == 1 and a[0]["total_assessed_value"] == 150 and a[0]["homeowner_exemption"] == 7
+    assert a[0]["other_exemption"] == 3 and a[0]["total_taxable_value"] == 140 and a[0]["total_tax"] is None
+    p = read(c.curated("parcels"))[0]
+    assert (p["address"], p["lat"], p["lot_sqft"], p["zoning"], p["land_use"]) == ("1 MAIN ST", 34.0, 8960, "LARE9", "Single Family Residence")
+    home, office = read(c.curated("characteristics"))
+    assert (home["building_number"], home["living_sqft"], home["building_sqft"], home["bedrooms"], home["year_built"]) == (1, 1520, None, 3, 1972)
+    assert (office["building_number"], office["living_sqft"], office["building_sqft"], office["bedrooms"], office["units"]) == (2, None, 900, None, None)
+    assert home["grade"] == "D75D" and office["building_type"] == "Office Building"
+    sold = read(c.curated("sales"))
+    assert str(sold[0]["sale_date"]) == "1998-05-18" and sold[0]["sale_price"] == 232002 and sold[0]["document_number"] == "19980828662"
+    assert sold[1]["sale_price"] is None and sold[0]["deed_type"] == "Sale for Consideration - Full DTT"
 
 
 def test_orange_parser():
