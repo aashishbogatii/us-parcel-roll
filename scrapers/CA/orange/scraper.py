@@ -1,9 +1,15 @@
 """OC assessor query.php JSON per parcel -> raw.db."""
 
 import duckdb
-from curl_cffi import requests
+import requests
 
-from parcelroll.scrape import BLOCKED, scrape_parcels
+from parcelroll.scrape import UA, BLOCKED, scrape_parcels
+
+
+def new_session():
+    s = requests.Session()
+    s.headers["User-Agent"] = UA
+    return s
 
 
 def run(county, limit=None):
@@ -20,7 +26,7 @@ def run(county, limit=None):
             return "no_data", r.text
         return "error", r.text
 
-    scrape_parcels(county, parcel_list(county), fetch, new_session=lambda: requests.Session(impersonate="chrome"), limit=limit)
+    scrape_parcels(county, parcel_list(county), fetch, new_session=new_session, limit=limit)
 
 
 def parcel_list(county):

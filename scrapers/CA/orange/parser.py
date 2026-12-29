@@ -1,4 +1,4 @@
-"""OC raw.db -> curated assessment.parquet."""
+"""OC raw.db (assessed value lookup) + parcels -> curated parcels, assessments_final."""
 
 import json
 import sqlite3
@@ -7,39 +7,36 @@ import zlib
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from parcelroll.config import CURATED_SCHEMA
+from parcelroll import schema
 
 HOMEOWNER = "7"    # homeowners' exemption
 
 
 def run(county):
-    parcels = {p["apn"]: p for p in pq.read_table(county.inventory_dir / "parcels.parquet").to_pylist()}
-    db = sqlite3.connect(county.raw_dir / "raw.db")
-    rows, n = [], 0
-    with pq.ParquetWriter(county.curated_file, CURATED_SCHEMA) as out:
-        for apn, body in db.execute("SELECT apn, body FROM raw WHERE status = 'ok'"):
-            rec = json.loads(zlib.decompress(body))
-            if rec["year"] != str(county.year):
-                continue
-            rows.append(row(apn, rec["data"], parcels.get(apn, {}), county))
-            n += 1
-            if len(rows) == 10_000:
-                out.write_table(pa.Table.from_pylist(rows, CURATED_SCHEMA))
-                rows = []
-        out.write_table(pa.Table.from_pylist(rows, CURATED_SCHEMA))
-    print(f"  {n:,} parcels -> {county.curated_file}")
+    fips = county.county_fips
+    parcels = pq.read_table(county.inventory_dir / "parcels.parquet").to_pylist()
+    values = {}
+    for apn, body in sqlite3.connect(county.raw_dir / "raw.db").execute("SELECT apn, body FROM raw WHERE status = 'ok'"):
+        rec = json.loads(zlib.decompress(body))
+        if rec["year"] == str(county.year):
+            values[apn] = rec["data"]
+    schema.write(pa.Table.from_pylist([
+        {"apn": p["apn"], "county_fips": fips, "address": p.get("address"), "lat": p.get("lat"), "lon": p.get("lon"),
+         "land_use": p.get("land_use"), "zoning": p.get("zoning")} for p in parcels], schema.PARCELS),
+        schema.PARCELS, county.curated("parcels"))
+    schema.write(pa.Table.from_pylist([row(p["apn"], values.get(p["apn"]), fips) for p in parcels], schema.ASSESSMENTS),
+                 schema.ASSESSMENTS, county.curated("assessments_final"))
+    print(f"  {len(parcels):,} parcels, {len(values):,} with 2026 values")
 
 
-def row(apn, d, parcel, county):
+def row(apn, d, fips):
+    out = {"apn": apn, "county_fips": fips}
+    if d is None:
+        return out
     exemption = d["exemption_amount"] or 0
     is_homeowner = d["exemption_type"] == HOMEOWNER
-    return {
-        "apn": apn,
-        "county_fips": county.county_fips,
-        "address": parcel.get("address"),
-        "lat": parcel.get("lat"),
-        "lon": parcel.get("lon"),
-        "land_assessed_value": d["land_assessed_value"],
+    return out | {
+        "land_assessed_value": d["land_value"],    # API field name
         "improvement_assessed_value": d["improvement"],
         "other_assessed_value": (d["other_improvement"] or 0) + (d["personal_property"] or 0),
         "total_assessed_value": d["gross_value"],

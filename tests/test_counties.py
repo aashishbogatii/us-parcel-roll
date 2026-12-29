@@ -79,7 +79,7 @@ def test_orange_parser():
     pq.write_table(pa.Table.from_pylist([{"apn": "00103103", "address": "1 MAIN ST", "lat": 33.6, "lon": -117.7}]),
                    c.inventory_dir / "parcels.parquet")
     body = {"error": False, "errorMessage": None, "year": "2026", "data": {   # real response for 00103103
-        "apn": "00103103", "land_assessed_value": 519242, "improvement": 38318, "other_improvement": 0,
+        "apn": "00103103", "land_value": 519242, "improvement": 38318, "other_improvement": 0,
         "personal_property": 0, "gross_value": 557560, "net_value": 550560,
         "exemption_type": "7", "exemption_amount": 7000}}
     db = sqlite3.connect(c.raw_dir / "raw.db")
@@ -88,8 +88,9 @@ def test_orange_parser():
     db.commit()
     db.close()
     c.module("parser").run(c)
-    out = read(c.curated_file)[0]
-    assert out["address"] == "1 MAIN ST" and out["total_assessed_value"] == 557560
+    assert read(c.curated("parcels"))[0]["address"] == "1 MAIN ST"
+    out = read(c.curated("assessments_final"))[0]
+    assert out["total_assessed_value"] == 557560
     assert out["homeowner_exemption"] == 7000 and out["other_exemption"] == 0
     assert out["total_taxable_value"] == 550560 and out["total_tax"] is None
 
@@ -103,7 +104,7 @@ class FakeOC:
     """Fake OC API; `codes` = HTTP status per request."""
 
     def __init__(self, codes=(), missing=()):
-        self.codes, self.missing, self.requests = list(codes), set(missing), 0
+        self.codes, self.missing, self.requests, self.headers = list(codes), set(missing), 0, {}
 
     def session(self, **kw):
         return self
