@@ -566,3 +566,10 @@ def test_scrape_parcels_waits_out_a_block(monkeypatch, capsys):
     assert "then 140.0 req/s" in out and "then 98.0" not in out    # rate lowered once, not per pause
     assert "stopping" not in out
     assert sqlite3.connect(c.raw_dir / "raw.db").execute("SELECT count(*) FROM raw WHERE status = 'ok'").fetchone()[0] == 100
+
+
+def test_megabyte_situs_address():
+    from scrapers.CA.megabyte import situs
+    assert situs({"SitusAddr": "28311 N HELEN WY THORNTON (Unincorporated) 95686"}, "x") == "28311 N HELEN WY THORNTON 95686"
+    assert situs({"SitusAddr": "PLACERVILLE 95667"}, "0") is None
+    assert situs({}, "885 OAK TERRACE") == "885 OAK TERRACE"

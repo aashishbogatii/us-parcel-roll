@@ -179,6 +179,15 @@ def buildings(apn, fips, page):
     return rows
 
 
+def situs(info, gis_address):
+    """Assessor situs address when it has a house number, else the GIS one."""
+    a = re.sub(r"\s*\(unincorporated\)", "", info.get("SitusAddr") or "", flags=re.I).strip()
+    if re.match(r"\d", a):
+        return a
+    g = (gis_address or "").strip()
+    return g if g and g != "0" else None
+
+
 def parse(county):
     fips = county.county_fips
     parcels = pq.read_table(county.inventory_dir / "parcels.parquet").to_pylist()
@@ -189,7 +198,7 @@ def parse(county):
         info = next((t for cap, t in page if cap == "Property Information"), {})
         acres = number(info.get("Lot Size(Acres)"))
         out["parcels"].append({
-            "apn": apn, "county_fips": fips, "address": p.get("address"), "lat": p.get("lat"), "lon": p.get("lon"),
+            "apn": apn, "county_fips": fips, "address": situs(info, p.get("address")), "lat": p.get("lat"), "lon": p.get("lon"),
             "lot_sqft": number(info.get("Lot Size(SqFt)")) or (round(acres * 43560) if acres else None),
             "land_use": info.get("Property Type") or p.get("land_use"),
             "tax_rate_area": info.get("Tax Rate Area(TRA)") or p.get("tax_rate_area"), "neighborhood": p.get("neighborhood")})
