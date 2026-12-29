@@ -1,0 +1,22 @@
+state: CA
+county: el_dorado
+county_name: El Dorado County
+county_fips: "06017"
+year: 2026
+
+parcels:                        # El Dorado County GIS parcel layer (owner edcgis), updated 2026-12-17
+  source_url: https://services.arcgis.com/UHg8l1wC48WQyDSO/arcgis/rest/services/Parcels/FeatureServer/1
+  concurrency: 4
+  fields:                       # our name: the layer's field
+    apn: PRCL_12DIGIT
+    address: PRCL_ADDR
+    land_use: USE_CD_LITPRI
+    neighborhood: NEIGHBORHOOD_CODE
+    tax_rate_area: TRA_PRI
+    land: LAND_VAL
+    improvement: STRUCT_VAL
+
+megabyte: eldorado              # Assessor print view common1.mptsweb.com/mbap/eldorado/asr/AsrPrint/<apn>
+
+scrape:
+  rate: 3                       # req/s; Megabyte Assessor pages queue past ~4/s (shared server with Placer and others)

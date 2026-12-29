@@ -321,8 +321,9 @@ def test_riverside_parser():
 def test_placer_parser():
     c = get_county("CA/placer")
     pq.write_table(pa.Table.from_pylist([
-        {"apn": "045600024000", "address": "1 TEST ST ROSEVILLE CA 95678", "lat": 38.7, "lon": -121.3, "taxable": True},
-        {"apn": "017410073000", "address": None, "lat": 38.8, "lon": -121.2, "taxable": False},    # common area, no bill
+        {"apn": "045600024000", "address": "1 TEST ST ROSEVILLE CA 95678", "lat": 38.7, "lon": -121.3, "taxable": True,
+         "land": 260100.0, "improvement": 806310.0},
+        {"apn": "017410073000", "address": None, "lat": 38.8, "lon": -121.2, "taxable": False, "land": 0.0, "improvement": 0.0},    # common area
     ]), c.inventory_dir / "parcels.parquet")
     pq.write_table(pa.Table.from_pylist([
         {"Asmt": "045600024000", "LandValue": 260100, "Structure": 806310},
