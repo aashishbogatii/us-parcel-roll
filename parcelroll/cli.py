@@ -38,9 +38,8 @@ def main(argv=None):
 
 def parse(county):
     county.module("parser").run(county)
-    for path in (county.curated_file, county.curated("parcels")):    # whichever the county writes
-        if path.exists():
-            sort_by_location(path)
+    if county.curated("parcels").exists():    # the only curated file with lat / lon
+        sort_by_location(county.curated("parcels"))
 
 
 def sort_by_location(path):
