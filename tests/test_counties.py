@@ -407,6 +407,8 @@ def test_santa_clara_parser():
         {"apn": "27715017", "address": "382 RICHMOND AV SAN JOSE CA 95128", "lat": 37.32, "lon": -121.92},
         {"apn": "00101001", "address": None, "lat": 37.4, "lon": -122.1},    # no bill
     ]), c.inventory_dir / "parcels.parquet")
+    pq.write_table(pa.Table.from_pylist([{"APN": "27715017", "TAX_RATE_AREA": 17010}, {"APN": "00101001", "TAX_RATE_AREA": None}]),
+                   c.inventory_dir / "arcgis_parcels.parquet")
     rows = [["Land", "$780,861.00", "", ""], ["Improvements", "$373,695.00", "", ""],    # real bill, 277-15-017, 2026-27
             ["Personal Property", "$0.00", "", ""], ["Less Home Owner's Exemption", "$7,000.00", "", ""],
             ["Other Exemption", "$0.00", "", ""],
@@ -423,11 +425,14 @@ def test_santa_clara_parser():
     db.commit()
     db.close()
     c.module("parser").run(c)
-    out = {r["apn"]: r for r in read(c.curated_file)}
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    assert p["27715017"]["address"] == "382 RICHMOND AV SAN JOSE CA 95128" and p["27715017"]["tax_rate_area"] == "17010"
+    assert p["00101001"]["lat"] == 37.4 and p["00101001"]["tax_rate_area"] is None
+    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
     a, b = out["27715017"], out["00101001"]
     assert a["land_assessed_value"] == 780861 and a["improvement_assessed_value"] == 373695 and a["total_assessed_value"] == 1154556
     assert a["homeowner_exemption"] == 7000 and a["total_taxable_value"] == 1147556 and a["total_tax"] == 16092.80
-    assert b["land_assessed_value"] is None and b["lat"] == 37.4
+    assert b["land_assessed_value"] is None
 
 
 def test_scrape_parcels(monkeypatch, capsys):
