@@ -573,3 +573,46 @@ def test_megabyte_situs_address():
     assert situs({"SitusAddr": "28311 N HELEN WY THORNTON (Unincorporated) 95686"}, "x") == "28311 N HELEN WY THORNTON 95686"
     assert situs({"SitusAddr": "PLACERVILLE 95667"}, "0") is None
     assert situs({}, "885 OAK TERRACE") == "885 OAK TERRACE"
+
+
+def test_sonoma_parser():
+    c = get_county("CA/sonoma")
+    cols = ["Asmt", "Value601RollYear", "SitusFormatted1", "SitusFormatted2", "SitusStreetNo", "LandSizeAcres", "LandSizeSqft",
+            "Lat", "Long", "UseCode", "UseCodeDescription", "UseCodeType", "TaxRateArea", "HasPool"] + [
+            f"Value601{k}" for k in ("Land", "Structure", "Growing", "Fixtures", "FixturesRP", "PPBusiness", "PPMobileHome",
+                                     "ExemptionHomeowner", "ExemptionOther", "NetValue")] + [
+            f"BuildingPrimary{k}" for k in ("Size", "YearBuilt", "EffectiveYear", "BedRooms", "Baths", "HalfBaths",
+                                            "UnitCount", "Stories", "QualityClass", "GrgeAttached", "FirePlaces")] + [
+            "BuildingIsPrimary", "BuildingIsSecondary", "BuildingSecondaryCount", "BuildingSecondarySize",
+            "BuildingSecondaryUnitCount", "BuildingSecondaryGrgeAttached", "BuildingSecondaryGrgeDetached"] + [
+            f"Sale{k}" for k in ("RecordingDate", "DocNum", "SalesPrice", "TranserType", "MultiParcel", "PriorRecordingDate",
+                                 "PriorDocNum", "PriorSalesPrice", "PriorTransferType", "PriorMultiParcel")]
+    motel = {**dict.fromkeys(cols), "Asmt": "001011004000", "Value601RollYear": 2026, "SitusFormatted1": "721 CLOVERDALE BLVD N",
+             "SitusFormatted2": "CLOVERDALE CA", "SitusStreetNo": "721", "LandSizeAcres": 0.77, "LandSizeSqft": 27593,
+             "Lat": 38.813018, "Long": -123.02331842, "UseCode": "0062", "UseCodeDescription": "MOTEL/50 UNITS OR LESS W/KIT",
+             "UseCodeType": "Commercial", "TaxRateArea": "001011", "HasPool": 0, "Value601Land": 848966, "Value601Structure": 2006531,
+             "Value601PPBusiness": 8530, "Value601NetValue": 2864027, "BuildingIsPrimary": 1, "BuildingPrimarySize": 4705,
+             "BuildingPrimaryYearBuilt": 1952, "BuildingPrimaryEffectiveYear": 1952, "BuildingPrimaryBedRooms": 16,
+             "BuildingPrimaryBaths": 16, "BuildingPrimaryHalfBaths": 0, "BuildingPrimaryUnitCount": 16, "BuildingPrimaryStories": 1,
+             "BuildingPrimaryQualityClass": "MC050B", "BuildingIsSecondary": 0, "SaleRecordingDate": 1682924400000,
+             "SaleDocNum": "2023R018668", "SaleSalesPrice": 2700000, "SaleTranserType": "FV", "SaleMultiParcel": 0,
+             "SalePriorRecordingDate": 945244800000, "SalePriorDocNum": "1999R151880", "SalePriorSalesPrice": 350000,
+             "SalePriorTransferType": "FV", "SalePriorMultiParcel": 0}
+    rows = [motel, {**motel, "SitusFormatted1": "dup"},                                    # extra polygon of the same parcel
+            {**dict.fromkeys(cols), "Asmt": "002011001000", "Value601RollYear": 2025, "SitusFormatted2": "CLOVERDALE CA",
+             "BuildingIsPrimary": 0, "BuildingIsSecondary": 1, "BuildingSecondaryCount": 2, "BuildingSecondarySize": 1034},
+            {**dict.fromkeys(cols), "Asmt": None}]                                          # road
+    pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
+    c.module("parser").run(c)
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    a = {r["apn"]: r for r in read(c.curated("assessments"))}
+    b, s = read(c.curated("characteristics")), read(c.curated("sales"))
+    assert set(p) == set(a) == {"001011004000", "002011001000"}
+    assert p["001011004000"]["address"] == "721 CLOVERDALE BLVD N CLOVERDALE CA" and p["002011001000"]["address"] is None
+    assert p["001011004000"]["lot_sqft"] == 27593 and p["001011004000"]["land_use"] == "MOTEL/50 UNITS OR LESS W/KIT"
+    m = a["001011004000"]
+    assert m["other_assessed_value"] == 8530 and m["total_assessed_value"] == 2864027 == m["total_taxable_value"]
+    assert a["002011001000"]["total_taxable_value"] is None                                # 2025 roll: not used
+    assert b[0]["building_sqft"] == 4705 and b[0]["living_sqft"] is None and b[0]["units"] == 16 and b[0]["grade"] == "MC050B"
+    assert b[1]["apn"] == "002011001000" and b[1]["building_type"] == "secondary (2 buildings)" and b[1]["building_sqft"] == 1034
+    assert [(x["sale_date"].isoformat(), x["sale_price"]) for x in s] == [("2023-05-01", 2700000), ("1999-12-15", 350000)]

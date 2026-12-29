@@ -1,0 +1,11 @@
+state: CA
+county: sonoma
+county_name: Sonoma County
+county_fips: "06097"
+year: 2026
+
+# Clerk-Recorder-Assessor parcel layer, built from the Assessor's Megabyte data: 2026 roll, primary building, last two sales
+roll_url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0
+
+scrape:
+  concurrency: 4
