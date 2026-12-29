@@ -3,6 +3,7 @@
 import json
 
 import duckdb
+import requests
 
 from parcelroll.scrape import BLOCKED, scrape_parcels
 
@@ -16,7 +17,10 @@ def run(county, limit=None):
     def fetch(s, apn):
         body = {}
         for part, path in PARTS.items():
-            r = s.get(f"{url}/{path.format(apn=apn)}", timeout=45)
+            try:
+                r = s.get(f"{url}/{path.format(apn=apn)}", timeout=45)
+            except requests.ConnectionError as e:    # the firewall also blocks by dropping connections
+                return "blocked", str(e)[:200]
             if r.status_code in BLOCKED or "Request Rejected" in r.text[:200]:    # firewall page
                 return "blocked", r.text[:200]
             if r.status_code != 200:
