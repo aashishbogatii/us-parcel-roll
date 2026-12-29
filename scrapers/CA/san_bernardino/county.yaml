@@ -1,0 +1,19 @@
+state: CA
+county: san_bernardino
+county_name: San Bernardino County
+county_fips: "06071"
+year: 2026
+
+# Assessor bulk files, linked from this page (names carry dates, so they are found by pattern)
+files_page: https://arc.sbcounty.gov/property-information/
+files:
+  roll: Secured-Roll\.zip                          # secured roll, updated monthly; names / addresses hidden by law
+  characteristics: PIMSPropertyCharacteristics_[^"/]*\.zip
+
+# address + point per address; PRCLNUM = 9-digit APN
+address_points: https://maps.sbcounty.gov/gis/rest/services/AddressDataManagement/SBC_Site_Addresses/FeatureServer/0
+# lat/lon for parcels without an address point, and the Assessor neighborhood code; its values are not used
+parcel_layer: https://services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/San_Bernardino_County_Parcel_Dataset/FeatureServer/0
+
+scrape:
+  concurrency: 4

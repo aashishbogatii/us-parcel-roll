@@ -618,3 +618,36 @@ def test_sonoma_parser():
 def test_sonoma_dates_before_1970():
     from scrapers.CA.sonoma.parser import day
     assert day(-324950400000).isoformat() == "1959-09-15" and day(1682924400000).isoformat() == "2023-05-01"
+
+
+def test_san_bernardino_parser():
+    c = get_county("CA/san_bernardino")
+    roll_cols = ["PARCEL", "USE", "LAND VALUE", "IMPR VALUE", "PERS PROP VALUE", "EXEM VALUE", "HOX INDICATOR", "TRA", "AREA ACRE"]
+    (c.raw_dir / "roll.txt").write_text("~".join(roll_cols) + "\n" +
+        "0108301020000~0510~91476~169756~0~0~0~4091~0.14\n" + "0108301040000~0510~65833~131664~0~7000~1~4091~0.14\n")
+    sfr = ["SFRS-SEQ", "SFRS-CONST-TYPE", "SFRS-CONST-YEAR", "SFRS-EFF-YEAR", "SFRS-SIZE", "SFRS-NBR-BDRM", "SFRS-NBR-BATH",
+           "SFRS-FLR2-SIZE", "SFRS-FLR3-SIZE", "SFRS-QUALITY", "SFRS-GARG-STALL", "SFRS-GARG-SQF", "SFRS-BAS1-SIZE",
+           "SFRS-BAS2-SIZE", "SFRS-NBR-FIRPLC", "SFRS-POOL-TYPE"]
+    oth = ["OTHR-SEQ", "OTHR-USE", "OTHR-STRUC-TYPE", "OTHR-CONST-YEAR", "OTHR-EFF-YEAR", "OTHR-GRO-LEASE", "OTHR-NBR-UNITS",
+           "OTHR-AVG-SF-UNITS", "OTHR-NBR-STORIES", "OTHR-STRUC-QUAL"]
+    (c.raw_dir / "characteristics.txt").write_text("~".join(["PARCEL-NBR"] + sfr + oth) + "\n" +
+        "0108301020000~1~D~1956~1956~1150~4~2~0~0~50~2~441~0~0~0~2~0~    ~ ~0~0~0~0~0~0~ \n" +
+        "0108301040000~0~ ~0~0~0~0~0~0~0~0~0~0~0~0~0~0~1~0611~D~1973~1973~0~6~900~2~A\n")
+    pq.write_table(pa.Table.from_pylist([
+        {"PRCLNUM": "010830102", "FULLADDR": "1357 N Amador Ave Unit A", "UNITID": "A", "MUNICIPALITY": "Ontario", "ROV_ZIPC": "91764", "STATUS": "Current", "lon": -117.1, "lat": 34.1},
+        {"PRCLNUM": "010830102", "FULLADDR": "1357 N Amador Ave", "UNITID": None, "MUNICIPALITY": "Ontario", "ROV_ZIPC": "91764", "STATUS": "Current", "lon": -117.6, "lat": 34.08}]),
+        c.raw_dir / "address_points.parquet")
+    pq.write_table(pa.Table.from_pylist([{"APN": "010830104", "NEIGHBOR": "0711", "Latitude": "34.09", "Longitude": "-117.63"}]),
+                   c.raw_dir / "parcel_layer.parquet")
+    c.module("parser").run(c)
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    a = {r["apn"]: r for r in read(c.curated("assessments"))}
+    b = {r["apn"]: r for r in read(c.curated("characteristics"))}
+    assert p["0108301020000"]["address"] == "1357 N Amador Ave Ontario 91764" and p["0108301020000"]["lat"] == 34.08    # no-unit address
+    assert p["0108301040000"]["address"] is None and p["0108301040000"]["lat"] == 34.09 and p["0108301040000"]["neighborhood"] == "0711"
+    assert a["0108301020000"]["total_taxable_value"] == 261232 and a["0108301040000"]["homeowner_exemption"] == 7000
+    assert a["0108301040000"]["total_taxable_value"] == 190497
+    h, o = b["0108301020000"], b["0108301040000"]
+    assert (h["living_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1150, 4, 2, 441, True, "50")
+    assert (o["building_number"], o["building_sqft"], o["units"], o["stories"], o["living_sqft"]) == (101, 5400, 6, 2, None)
+    assert not c.curated("sales").exists()
