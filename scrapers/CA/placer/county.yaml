@@ -11,4 +11,4 @@ parcels:
 megabyte: placer                # Assessor print view common1.mptsweb.com/mbap/placer/asr/AsrPrint/<apn>: values (current roll), buildings, lot, deed
 
 scrape:
-  rate: 3                       # req/s; Assessor pages never mixed up parcels but queue past ~4/s (tested 2026-12-28)
+  rate: 5                       # req/s; Assessor pages fast at ~6/s total on one county (tested 2026-12-28); never mixed up parcels

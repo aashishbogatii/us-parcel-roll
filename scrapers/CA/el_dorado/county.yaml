@@ -19,4 +19,4 @@ parcels:                        # El Dorado County GIS parcel layer (owner edcgi
 megabyte: eldorado              # Assessor print view common1.mptsweb.com/mbap/eldorado/asr/AsrPrint/<apn>
 
 scrape:
-  rate: 3                       # req/s; Megabyte Assessor pages queue past ~4/s (shared server with Placer and others)
+  rate: 5                       # req/s; ~6/s total on El Dorado stayed fast (median 0.8 s); counties do not slow each other
