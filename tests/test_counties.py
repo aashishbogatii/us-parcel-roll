@@ -354,7 +354,7 @@ def test_placer_parser():
     assert a["land_assessed_value"] == 260100 and a["improvement_assessed_value"] == 806310 and a["total_assessed_value"] == 1066410
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 1059410
     assert a["total_tax"] is None    # no tax bill
-    assert b["land_assessed_value"] == 0 and b["homeowner_exemption"] is None and b["total_tax"] is None
+    assert b["land_assessed_value"] is None and b["homeowner_exemption"] is None    # no page: no ArcGIS fallback
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     assert p["045600024000"]["address"] == "1 TEST ST ROSEVILLE CA 95678" and p["017410073000"]["lat"] == 38.8
     assert (p["045600024000"]["lot_sqft"], p["045600024000"]["land_use"], p["045600024000"]["tax_rate_area"]) == (21883, "SINGLE FAM RES", "001054")

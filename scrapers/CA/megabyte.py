@@ -144,15 +144,12 @@ def read_raw(county):
     return out
 
 
-def assessment(apn, fips, page, land_fallback, improvement_fallback):
-    """Roll values from the print view (current roll; no year on the page); ArcGIS values if not scraped."""
+def assessment(apn, fips, page):
+    """Roll values from the print view only (current roll; no year on the page); empty without a page."""
     out = {"apn": apn, "county_fips": fips}
     v = next((t for cap, t in page if cap == "Roll Values"), None)
     if v is None:
-        if land_fallback is None and improvement_fallback is None:
-            return out
-        return out | {"land_assessed_value": land_fallback, "improvement_assessed_value": improvement_fallback,
-                      "total_assessed_value": (land_fallback or 0) + (improvement_fallback or 0)}
+        return out
     value = lambda k: number(v.get(k)) or 0.0
     land = value("Land")
     improvement = value("Structural Imprv") + value("Growing Imprv.")
@@ -196,7 +193,7 @@ def parse(county):
             "lot_sqft": number(info.get("Lot Size(SqFt)")) or (round(acres * 43560) if acres else None),
             "land_use": info.get("Property Type") or p.get("land_use"),
             "tax_rate_area": info.get("Tax Rate Area(TRA)") or p.get("tax_rate_area"), "neighborhood": p.get("neighborhood")})
-        out["assessments_final"].append(assessment(apn, fips, page, p.get("land"), p.get("improvement")))
+        out["assessments_final"].append(assessment(apn, fips, page))    # ArcGIS land / improvement stay in parcels.parquet only
         out["characteristics"] += buildings(apn, fips, page)
         doc, day = info.get("Current Document Number"), info.get("Current Document Date")    # M/D/YYYY
         if doc or day:
