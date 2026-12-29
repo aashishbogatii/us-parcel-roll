@@ -364,43 +364,11 @@ def test_placer_parser():
     assert s["document_number"] == "2021R0072978" and str(s["sale_date"]) == "2021-06-02" and s["sale_price"] is None
 
 
-def test_san_joaquin_parser():
-    c = get_county("CA/san_joaquin")
-    pq.write_table(pa.Table.from_pylist([
-        {"apn": "263220020000", "address": "19100 W CORRAL HOLLOW RD TRACY CA 95377", "lat": 37.6, "lon": -121.5},
-        {"apn": "001140010000", "address": None, "lat": 38.1, "lon": -121.3},    # no bill
-    ]), c.inventory_dir / "parcels.parquet")
-    arcgis = dict(VALUE_ROLL_YEAR="2026", FIXED_EQUIP_VALUE=0, PERS_PROP_VALUE=0, LANDSIZE_SQFT=218235, USECODE="51",
-                  DESCRIPTION="RURAL RESIDENCE - 1 RESIDENCE", TRA="088001", YEAR_BUILT="2005", STORIES=1, TOTALLIV_AREA=800,
-                  BEDROOMS=2, BATHROOM_WHOLE=2, BATHROOM_HALF=1, FIREPLACE="0 - None", POOL_SPA="GP", GARAGE="2G",
-                  QCS="PD065B", NUMBER_UNITS="1")
-    pq.write_table(pa.Table.from_pylist([
-        {**arcgis, "MPTS_ASMT_NUMBER": "263220020000", "LAND_VALUE": 215294, "STRUCTURE_VALUE": 281540, "TREE_VINE_VALUE": 0},
-        {**arcgis, "MPTS_ASMT_NUMBER": "001140010000", "LAND_VALUE": 397377, "STRUCTURE_VALUE": 76377, "TREE_VINE_VALUE": 194985},
-    ]), c.inventory_dir / "arcgis_parcels.parquet")
-    span = lambda k, v: f'<span id="{k}" class="col">{v}</span>'
-    bill = "".join(span(k, v) for k, v in [    # real bill, 263-220-020-000, 2026-27
-        ("FiscalYearFrom", "2026"), ("ASMT", "263-220-020-000"), ("BilMarketLandValue", "215294"),
-        ("BilFixedImprValue", "0"), ("BilGrowingImprValue", "0"), ("BilStructuralImprValue", "281540"),
-        ("BilPersonalPropValue", "0"), ("BilPersonalPropMHValue", "0"), ("ValueDescExempt1", "HOMEOWNERS EXEMPTION   "),
-        ("BilledExemptionAmt1", "-7000"), ("NETVALUE", "489834"), ("TOTALTAX", "$5,205.02")])
-    db = sqlite3.connect(c.raw_dir / "raw.db")
-    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
-    db.execute("INSERT INTO raw VALUES ('263220020000', 'ok', ?, '')", (zlib.compress(bill.encode()),))
-    db.commit()
-    db.close()
-    c.module("parser").run(c)
-    p = {r["apn"]: r for r in read(c.curated("parcels"))}["263220020000"]
-    assert (p["address"], p["lot_sqft"], p["land_use_code"], p["land_use"], p["tax_rate_area"]) == (
-        "19100 W CORRAL HOLLOW RD TRACY CA 95377", 218235, "51", "RURAL RESIDENCE - 1 RESIDENCE", "088001")
-    h = {r["apn"]: r for r in read(c.curated("characteristics"))}["263220020000"]
-    assert (h["year_built"], h["living_sqft"], h["bedrooms"], h["bathrooms"], h["fireplaces"], h["pool"], h["garage_spaces"], h["grade"]) == (
-        2005, 800, 2, 2.5, 0, True, 2, "PD065B")
-    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
-    a, b = out["263220020000"], out["001140010000"]
-    assert a["total_assessed_value"] == 496834 and a["homeowner_exemption"] == 7000
-    assert a["total_taxable_value"] == 489834 and a["total_tax"] == 5205.02
-    assert b["land_assessed_value"] == 397377 and b["improvement_assessed_value"] == 271362 and b["total_tax"] is None    # from ArcGIS
+def test_megabyte_counties_use_shared_code():
+    for name in ("CA/placer", "CA/el_dorado", "CA/san_joaquin"):
+        c = get_county(name)
+        assert c.get("megabyte") and c.module("scraper").run.__module__ == "scrapers.CA.megabyte"
+        assert c.module("parser").run.__module__ == "scrapers.CA.megabyte"
 
 
 def test_santa_clara_parser():

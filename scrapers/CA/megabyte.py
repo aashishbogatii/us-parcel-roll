@@ -63,6 +63,8 @@ def download_parcels(county):
                                   else f"NULL{cast} AS {name}")
     address = (f"regexp_replace(nullif(trim(\"{fields['address']}\"), ''), ' +', ' ', 'g')" if "address" in fields
                else "NULL")
+    if "address_if" in fields:    # address only when this field (e.g. the situs street) is filled
+        address = f"CASE WHEN nullif(trim(\"{fields['address_if']}\"), '') IS NOT NULL THEN {address} END"
     out = folder / "parcels.parquet"
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial")

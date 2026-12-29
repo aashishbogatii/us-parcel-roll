@@ -4,11 +4,19 @@ county_name: San Joaquin County
 county_fips: "06077"
 year: 2026
 
-parcels:
+parcels:                        # San Joaquin County parcel layer (APN list, address, lat/lon)
   source_url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
   concurrency: 4
+  fields:                       # our name: the layer's field
+    apn: MPTS_ASMT_NUMBER
+    address: MAILING_ADDRESS      # swapped in this layer: MAILING_ADDRESS is the property address, FULL_ADDRESS the mailing one
+    address_if: SITUSTREET        # without a situs street MAILING_ADDRESS is only a city
+    land_use: DESCRIPTION
+    tax_rate_area: TRA
+    land: LAND_VALUE
+    improvement: STRUCTURE_VALUE
 
-roll_url: https://apps.mptsweb.com/TaxBillv2/Default.aspx    # HTML tax bill (Megabyte)
+megabyte: sanjoaquin            # Assessor print view common1.mptsweb.com/mbap/sanjoaquin/asr/AsrPrint/<apn>
 
 scrape:
-  rate: 6                       # req/s; Megabyte bill server mixes up bills past ~6/s (Placer no longer uses it)
+  rate: 5                       # req/s; Megabyte Assessor pages (Placer / El Dorado held ~6/s per county)
