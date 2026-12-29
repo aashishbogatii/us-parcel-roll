@@ -368,7 +368,10 @@ def test_san_joaquin_parser():
         {"apn": "263220020000", "address": "19100 W CORRAL HOLLOW RD TRACY CA 95377", "lat": 37.6, "lon": -121.5},
         {"apn": "001140010000", "address": None, "lat": 38.1, "lon": -121.3},    # no bill
     ]), c.inventory_dir / "parcels.parquet")
-    arcgis = dict(VALUE_ROLL_YEAR="2026", FIXED_EQUIP_VALUE=0, PERS_PROP_VALUE=0)
+    arcgis = dict(VALUE_ROLL_YEAR="2026", FIXED_EQUIP_VALUE=0, PERS_PROP_VALUE=0, LANDSIZE_SQFT=218235, USECODE="51",
+                  DESCRIPTION="RURAL RESIDENCE - 1 RESIDENCE", TRA="088001", YEAR_BUILT="2005", STORIES=1, TOTALLIV_AREA=800,
+                  BEDROOMS=2, BATHROOM_WHOLE=2, BATHROOM_HALF=1, FIREPLACE="0 - None", POOL_SPA="GP", GARAGE="2G",
+                  QCS="PD065B", NUMBER_UNITS="1")
     pq.write_table(pa.Table.from_pylist([
         {**arcgis, "MPTS_ASMT_NUMBER": "263220020000", "LAND_VALUE": 215294, "STRUCTURE_VALUE": 281540, "TREE_VINE_VALUE": 0},
         {**arcgis, "MPTS_ASMT_NUMBER": "001140010000", "LAND_VALUE": 397377, "STRUCTURE_VALUE": 76377, "TREE_VINE_VALUE": 194985},
@@ -385,7 +388,13 @@ def test_san_joaquin_parser():
     db.commit()
     db.close()
     c.module("parser").run(c)
-    out = {r["apn"]: r for r in read(c.curated_file)}
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}["263220020000"]
+    assert (p["address"], p["lot_sqft"], p["land_use_code"], p["land_use"], p["tax_rate_area"]) == (
+        "19100 W CORRAL HOLLOW RD TRACY CA 95377", 218235, "51", "RURAL RESIDENCE - 1 RESIDENCE", "088001")
+    h = {r["apn"]: r for r in read(c.curated("characteristics"))}["263220020000"]
+    assert (h["year_built"], h["living_sqft"], h["bedrooms"], h["bathrooms"], h["fireplaces"], h["pool"], h["garage_spaces"], h["grade"]) == (
+        2005, 800, 2, 2.5, 0, True, 2, "PD065B")
+    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
     a, b = out["263220020000"], out["001140010000"]
     assert a["total_assessed_value"] == 496834 and a["homeowner_exemption"] == 7000
     assert a["total_taxable_value"] == 489834 and a["total_tax"] == 5205.02

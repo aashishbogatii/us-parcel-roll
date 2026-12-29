@@ -11,4 +11,4 @@ parcels:
 roll_url: https://apps.mptsweb.com/TaxBillv2/Default.aspx    # HTML tax bill (Megabyte)
 
 scrape:
-  rate: 6                       # req/s; same Megabyte bill server as Placer: don't run both at once
+  rate: 6                       # req/s; Megabyte bill server mixes up bills past ~6/s (Placer no longer uses it)

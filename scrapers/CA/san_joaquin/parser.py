@@ -1,4 +1,4 @@
-"""San Joaquin raw.db (tax bill sections) + parcels.parquet -> curated assessment.parquet."""
+"""San Joaquin raw.db (tax bills) + ArcGIS -> curated parcels, assessments_final, characteristics."""
 
 import re
 import sqlite3
@@ -8,7 +8,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from parcelroll.config import CURATED_SCHEMA
+from parcelroll import schema
 
 FIELDS = ["ASMT", "FiscalYearFrom", "BilMarketLandValue", "BilFixedImprValue", "BilGrowingImprValue",
           "BilStructuralImprValue", "BilPersonalPropValue", "BilPersonalPropMHValue", "ValueDescExempt1",
@@ -17,6 +17,7 @@ SPAN = re.compile(r'id="(' + "|".join(FIELDS) + r')"[^>]*>([^<]*)<')
 
 
 def run(county):
+    fips = county.county_fips
     parcels = pq.read_table(county.inventory_dir / "parcels.parquet").to_pylist()
     db = sqlite3.connect(county.raw_dir / "raw.db")
     bills = {}
@@ -27,14 +28,50 @@ def run(county):
         if v.get("FiscalYearFrom", str(county.year)) == str(county.year):    # older rows have no year; raw.db is per year
             bills[apn] = v
     path = (county.inventory_dir / "arcgis_parcels.parquet").as_posix()
-    arcgis = {a: values for a, *values in duckdb.execute(f"""
-        SELECT MPTS_ASMT_NUMBER, any_value(LAND_VALUE), any_value(STRUCTURE_VALUE + TREE_VINE_VALUE),
-               any_value(FIXED_EQUIP_VALUE + PERS_PROP_VALUE)
-        FROM '{path}' WHERE VALUE_ROLL_YEAR = '{county.year}' GROUP BY 1""").fetchall()}
-    rows = [row(p, bills.get(p["apn"]), arcgis.get(p["apn"]), county) for p in parcels]
-    pq.write_table(pa.Table.from_pylist(rows, CURATED_SCHEMA), county.curated_file)
-    arcgis_only = sum(r["apn"] in arcgis and r["apn"] not in bills for r in rows)
-    print(f"  {len(rows):,} parcels ({len(bills):,} with a bill, {arcgis_only:,} ArcGIS only) -> {county.curated_file}")
+    arcgis = {r[0]: r[1:] for r in duckdb.sql(f"""
+        SELECT MPTS_ASMT_NUMBER, LAND_VALUE, STRUCTURE_VALUE + TREE_VINE_VALUE, FIXED_EQUIP_VALUE + PERS_PROP_VALUE,
+               VALUE_ROLL_YEAR = '{county.year}', LANDSIZE_SQFT, USECODE, DESCRIPTION, TRA, YEAR_BUILT, STORIES,
+               TOTALLIV_AREA, BEDROOMS, BATHROOM_WHOLE, BATHROOM_HALF, FIREPLACE, POOL_SPA, GARAGE, QCS, NUMBER_UNITS
+        FROM read_parquet('{path}', hive_partitioning = false) WHERE MPTS_ASMT_NUMBER IS NOT NULL
+        QUALIFY row_number() OVER (PARTITION BY MPTS_ASMT_NUMBER ORDER BY TOTALLIV_AREA DESC NULLS LAST) = 1""").fetchall()}
+    out = {"parcels": [], "assessments_final": [], "characteristics": []}
+    for p in parcels:
+        a = arcgis.get(p["apn"])
+        land, impr, other, this_year, lot, use, use_desc, tra, *chars = a or (None,) * 20
+        out["parcels"].append({"apn": p["apn"], "county_fips": fips, "address": p["address"], "lat": p["lat"], "lon": p["lon"],
+                               "lot_sqft": lot or None, "land_use_code": text(use), "land_use": text(use_desc),
+                               "tax_rate_area": text(tra)})
+        out["assessments_final"].append(row(p["apn"], bills.get(p["apn"]), (land, impr, other) if this_year else None, fips))
+        if a and (chars[2] or chars[3] or whole(chars[9])):
+            out["characteristics"].append(building(p["apn"], fips, county.year + 1, *chars))
+    for name, s in (("parcels", schema.PARCELS), ("assessments_final", schema.ASSESSMENTS),
+                    ("characteristics", schema.CHARACTERISTICS)):
+        schema.write(pa.Table.from_pylist(out[name], s), s, county.curated(name))
+    arcgis_only = sum(1 for p in parcels if p["apn"] in arcgis and p["apn"] not in bills)
+    print(f"  {len(parcels):,} parcels ({len(bills):,} with a bill, {arcgis_only:,} ArcGIS values only)")
+
+
+def text(value):
+    value = str(value or "").strip()
+    return value or None
+
+
+def whole(value):
+    """'2005' / '1' / '0 - None' / '2G' -> int from the leading digits, or None."""
+    digits = re.match(r"\s*(\d+)", str(value or ""))
+    return int(digits.group(1)) if digits else None
+
+
+def building(apn, fips, last_year, year_built, stories, living, beds, full, half, fireplace, pool_spa, garage, quality, units):
+    pool = text(pool_spa)    # N = none, S = spa only; GP / PS / GPS / VP ... = pool
+    garage = text(garage)    # 2G = 2-car garage; 0 / N = none; CP = carport only
+    return {"apn": apn, "county_fips": fips, "building_number": 1,
+            "year_built": whole(year_built) if 1800 < (whole(year_built) or 0) <= last_year else None,    # 2109 = typo
+            "stories": stories or None, "living_sqft": living or None, "bedrooms": beds or None,
+            "bathrooms": (full or 0) + 0.5 * (half or 0) if (full or half) else None,
+            "fireplaces": whole(fireplace), "pool": None if pool is None else "P" in pool,
+            "garage_spaces": 0 if garage in ("0", "N") else whole(garage) if garage and garage.endswith("G") else None,
+            "grade": text(quality), "units": whole(units) or None}
 
 
 def number(text):
@@ -43,10 +80,9 @@ def number(text):
     return float(text) if text else None
 
 
-def row(parcel, v, arcgis, county):
-    out = {"apn": parcel["apn"], "county_fips": county.county_fips, "address": parcel["address"],
-           "lat": parcel["lat"], "lon": parcel["lon"]}
-    if v is None:    # no bill: ArcGIS values, no exemptions or tax
+def row(apn, v, arcgis, fips):
+    out = {"apn": apn, "county_fips": fips}
+    if v is None:    # no bill: ArcGIS values (roll year only), no exemptions or tax
         if arcgis is None:
             return out
         land, improvement, other = arcgis
