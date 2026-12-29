@@ -1,4 +1,4 @@
-"""Santa Clara raw.db (TellerOnline bill items) + parcels -> curated parcels, assessments_final."""
+"""Santa Clara raw.db (TellerOnline bill items) + parcels -> curated parcels, assessments."""
 
 import json
 import sqlite3
@@ -27,7 +27,7 @@ def run(county):
          "tax_rate_area": str(tra[p["apn"]]) if tra.get(p["apn"]) else None} for p in parcels],
         schema.PARCELS), schema.PARCELS, county.curated("parcels"))
     schema.write(pa.Table.from_pylist([row(p["apn"], bills.get(p["apn"]), fips) for p in parcels], schema.ASSESSMENTS),
-                 schema.ASSESSMENTS, county.curated("assessments_final"))
+                 schema.ASSESSMENTS, county.curated("assessments"))
     print(f"  {len(parcels):,} parcels, {len(bills):,} with a 2026 bill")
 
 

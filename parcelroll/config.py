@@ -11,7 +11,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# Columns of every curated assessment.parquet.
+# Columns of every curated assessments.parquet.
 CURATED_SCHEMA = pa.schema(
     [("apn", pa.string()), ("county_fips", pa.string()), ("address", pa.string()),
      ("lat", pa.float64()), ("lon", pa.float64())]
@@ -89,7 +89,7 @@ class County:
 
     @property
     def curated_file(self):
-        return self.folder("curated") / "assessment.parquet"
+        return self.folder("curated") / "assessments.parquet"
 
     def curated(self, name):
         """curated/.../2026/<name>.parquet, e.g. county.curated("parcels") (see schema.py)"""

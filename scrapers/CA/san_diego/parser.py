@@ -1,4 +1,4 @@
-"""San Diego raw.db (roll search) + SANDAG ArcGIS -> curated parcels, assessments_final, characteristics, sales."""
+"""San Diego raw.db (roll search) + SANDAG ArcGIS -> curated parcels, assessments, characteristics, sales."""
 
 import json
 import sqlite3
@@ -47,14 +47,14 @@ def run(county):
                    QUALIFY row_number() OVER (PARTITION BY apn ORDER BY asr_total DESC NULLS LAST) = 1) a USING (apn)
         """).fetchall()}
 
-    out = {"parcels": [], "assessments_final": [], "characteristics": [], "sales": []}
+    out = {"parcels": [], "assessments": [], "characteristics": [], "sales": []}
     for apn, (_, address, lat, lon, land, impr, total, owner_occupied, usable, acres, use, zone, tra,
               eff, living, beds, baths, units, quality, garage, pool, docdate, docnmbr, doctype) in arcgis.items():
         out["parcels"].append({"apn": apn, "county_fips": fips, "address": address, "lat": lat, "lon": lon,
                                "lot_sqft": number(usable) or (round(acres * 43560) if acres else None),
                                "land_use_code": (use or "").strip() or None, "zoning": (zone or "").strip() or None,
                                "tax_rate_area": (tra or "").strip() or None})
-        out["assessments_final"].append(assessment(apn, fips, roll.get(apn), land, impr, total, owner_occupied))
+        out["assessments"].append(assessment(apn, fips, roll.get(apn), land, impr, total, owner_occupied))
         living = number(living)
         if living or number(beds) or number(units):
             out["characteristics"].append({
@@ -73,7 +73,7 @@ def run(county):
             out["sales"].append({"apn": apn, "county_fips": fips, "sale_date": day,
                                  "document_number": (docnmbr or "").strip() or None,
                                  "deed_type": (doctype or "").strip() or None})    # last deed only, no price
-    for name, s in (("parcels", schema.PARCELS), ("assessments_final", schema.ASSESSMENTS),
+    for name, s in (("parcels", schema.PARCELS), ("assessments", schema.ASSESSMENTS),
                     ("characteristics", schema.CHARACTERISTICS), ("sales", schema.SALES)):
         schema.write(pa.Table.from_pylist(out[name], s), s, county.curated(name))
     print(f"  {len(roll):,} from the roll search, {len(arcgis) - len(roll):,} ArcGIS values only")

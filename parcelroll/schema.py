@@ -4,9 +4,8 @@ A column is left empty (null) when a county doesn't publish it; values are never
 
 curated/<state>/<county>/<year>/
     parcels.parquet                  one row per parcel
-    assessments_mailed.parquet       one row per parcel: first notice values (only counties with stages)
-    assessments_certified.parquet    one row per parcel: values after the assessor's appeals (only counties with stages)
-    assessments_final.parquet        one row per parcel: final values, the ones the tax is based on
+    assessments.parquet              one row per parcel: the roll values (counties with one roll a year)
+    assessments_<stage>.parquet      counties with stages instead (Cook: mailed, certified, final)
     characteristics.parquet          one row per building
     sales.parquet                    one row per parcel and sale
 """

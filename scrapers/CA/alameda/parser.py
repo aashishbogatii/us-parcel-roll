@@ -1,4 +1,4 @@
-"""Alameda raw.parquet (assessor ArcGIS layer) -> curated parcels, assessments_final."""
+"""Alameda raw.parquet (assessor ArcGIS layer) -> curated parcels, assessments."""
 
 import math
 
@@ -22,7 +22,7 @@ def run(county):
             parcels.append(parcel(r, county))
             assessments.append(assessment(r, county))
     schema.write(pa.Table.from_pylist(parcels, schema.PARCELS), schema.PARCELS, county.curated("parcels"))
-    schema.write(pa.Table.from_pylist(assessments, schema.ASSESSMENTS), schema.ASSESSMENTS, county.curated("assessments_final"))
+    schema.write(pa.Table.from_pylist(assessments, schema.ASSESSMENTS), schema.ASSESSMENTS, county.curated("assessments"))
 
 
 def lat_lon(x, y):

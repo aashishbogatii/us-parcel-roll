@@ -1,4 +1,4 @@
-"""OC raw.db (assessed value lookup) + parcels -> curated parcels, assessments_final."""
+"""OC raw.db (assessed value lookup) + parcels -> curated parcels, assessments."""
 
 import json
 import sqlite3
@@ -25,7 +25,7 @@ def run(county):
          "land_use": p.get("land_use"), "zoning": p.get("zoning")} for p in parcels], schema.PARCELS),
         schema.PARCELS, county.curated("parcels"))
     schema.write(pa.Table.from_pylist([row(p["apn"], values.get(p["apn"]), fips) for p in parcels], schema.ASSESSMENTS),
-                 schema.ASSESSMENTS, county.curated("assessments_final"))
+                 schema.ASSESSMENTS, county.curated("assessments"))
     print(f"  {len(parcels):,} parcels, {len(values):,} with 2026 values")
 
 

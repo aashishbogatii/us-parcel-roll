@@ -1,4 +1,4 @@
-"""Sacramento raw.db (assessor API JSON) -> curated parcels, assessments_final, characteristics, sales."""
+"""Sacramento raw.db (assessor API JSON) -> curated parcels, assessments, characteristics, sales."""
 
 import json
 import sqlite3
@@ -108,14 +108,14 @@ class Writer:
 def run(county):
     fips = county.county_fips
     out = {name: Writer(county.curated(name), s) for name, s in (
-        ("parcels", schema.PARCELS), ("assessments_final", schema.ASSESSMENTS),
+        ("parcels", schema.PARCELS), ("assessments", schema.ASSESSMENTS),
         ("characteristics", schema.CHARACTERISTICS), ("sales", schema.SALES))}
     for apn, body in sqlite3.connect(county.raw_dir / "raw.db").execute("SELECT apn, body FROM raw WHERE status = 'ok'"):
         j = json.loads(zlib.decompress(body))
         p = j.get("parcel") or {}
         out["parcels"].add([parcel(apn, fips, p, j.get("zones"))])
         if j["values"].get("RollYear") == str(county.year):
-            out["assessments_final"].add([assessment(apn, fips, j["values"])])
+            out["assessments"].add([assessment(apn, fips, j["values"])])
         out["characteristics"].add(buildings(apn, fips, j.get("chars")))
         out["sales"].add(last_deed(apn, fips, p))
     for w in out.values():

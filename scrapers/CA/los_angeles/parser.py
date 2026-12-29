@@ -1,4 +1,4 @@
-"""LA raw.parquet (ArcGIS values) + raw.db (portal) -> curated parcels, assessments_final, characteristics, sales."""
+"""LA raw.parquet (ArcGIS values) + raw.db (portal) -> curated parcels, assessments, characteristics, sales."""
 
 import json
 import sqlite3
@@ -107,7 +107,7 @@ def run(county):
                coalesce(Roll_HomeOwnersExemp, 0) AS homeowner_exemption,
                coalesce(Roll_RealEstateExemp, 0) + coalesce(Roll_PersPropExemp, 0) + coalesce(Roll_FixtureExemp, 0) AS other_exemption,
                total_assessed_value - homeowner_exemption - other_exemption AS total_taxable_value
-        FROM arc ORDER BY apn""").to_arrow_table(), schema.ASSESSMENTS, county.curated("assessments_final"))
+        FROM arc ORDER BY apn""").to_arrow_table(), schema.ASSESSMENTS, county.curated("assessments"))
 
     extra_path = county.raw_dir / "_portal_parcels.parquet"
     extra = Writer(extra_path, EXTRA)

@@ -25,12 +25,12 @@ def test_paths(tmp_path):
     c = get_county("CA/orange")
     assert c.inventory_dir == tmp_path / "inventory" / "CA" / "orange"           # not by year
     assert c.raw_dir == tmp_path / "raw" / "CA" / "orange" / "2026"
-    assert c.curated_file == tmp_path / "curated" / "CA" / "orange" / "2026" / "assessment.parquet"
+    assert c.curated_file == tmp_path / "curated" / "CA" / "orange" / "2026" / "assessments.parquet"
     assert c.county_fips == "06059" and get_county("CA/orange", year=2027).year == 2027
 
 
 def test_los_angeles_parser():
-    """ArcGIS values -> assessments_final; portal detail and ownership -> parcels, characteristics, sales."""
+    """ArcGIS values -> assessments; portal detail and ownership -> parcels, characteristics, sales."""
     c = get_county("CA/los_angeles")
     row = dict.fromkeys(["SitusFullAddress", "Roll_PersPropValue", "Roll_FixtureValue", "Roll_RealEstateExemp",
                          "Roll_PersPropExemp", "Roll_FixtureExemp"])
@@ -60,7 +60,7 @@ def test_los_angeles_parser():
     db.commit()
     c.module("parser").run(c)
 
-    a = read(c.curated("assessments_final"))
+    a = read(c.curated("assessments"))
     assert len(a) == 1 and a[0]["total_assessed_value"] == 150 and a[0]["homeowner_exemption"] == 7
     assert a[0]["other_exemption"] == 3 and a[0]["total_taxable_value"] == 140 and a[0]["total_tax"] is None
     p = read(c.curated("parcels"))[0]
@@ -89,7 +89,7 @@ def test_orange_parser():
     db.close()
     c.module("parser").run(c)
     assert read(c.curated("parcels"))[0]["address"] == "1 MAIN ST"
-    out = read(c.curated("assessments_final"))[0]
+    out = read(c.curated("assessments"))[0]
     assert out["total_assessed_value"] == 557560
     assert out["homeowner_exemption"] == 7000 and out["other_exemption"] == 0
     assert out["total_taxable_value"] == 550560 and out["total_tax"] is None
@@ -179,7 +179,7 @@ def test_sacramento_parcels_and_parser():
     db.commit()
     db.close()
     c.module("parser").run(c)
-    a = {r["apn"]: r for r in read(c.curated("assessments_final"))}["22506210020000"]
+    a = {r["apn"]: r for r in read(c.curated("assessments"))}["22506210020000"]
     assert a["total_assessed_value"] == 215148 and a["homeowner_exemption"] == 7000 and a["total_taxable_value"] == 208148
     p = {r["apn"]: r for r in read(c.curated("parcels"))}["22506210020000"]
     assert p["address"] == "3609 BAINBRIDGE DR, NORTH HIGHLANDS, CA 95660" and p["lat"] == 38.69814
@@ -205,7 +205,7 @@ def test_alameda_parser():
     ]
     pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
     c.module("parser").run(c)
-    p, a = read(c.curated("parcels")), read(c.curated("assessments_final"))
+    p, a = read(c.curated("parcels")), read(c.curated("assessments"))
     assert len(p) == len(a) == 1 and p[0]["apn"] == "15-1338-24" and p[0]["address"] == "1049 61ST ST OAKLAND 94608"
     assert round(p[0]["lat"], 4) == 37.8441 and round(p[0]["lon"], 4) == -122.2814       # from Web Mercator
     assert p[0]["land_use_code"] == "1100" and p[0]["tax_rate_area"] == "17001"
@@ -256,7 +256,7 @@ def test_san_diego_parser():
     assert (h[0]["garage_spaces"], h[0]["pool"], h[0]["grade"], h[0]["year_built"]) == (2, True, "D070", None)
     s = read(c.curated("sales"))
     assert len(s) == 1 and str(s[0]["sale_date"]) == "2024-03-14" and s[0]["document_number"] == "065024" and s[0]["sale_price"] is None
-    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
+    out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, vet, none = out["4982603900"], out["2356111900"], out["4507902200"]
     assert len(out) == 3 and a["total_assessed_value"] == 153676 and a["other_assessed_value"] == 0
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 146676
@@ -311,7 +311,7 @@ def test_riverside_parser():
     assert p["320233005"]["land_use"] == "Single Family Dwelling" and p["320233005"]["lot_sqft"] == 10019
     h = read(c.curated("characteristics"))[0]
     assert (h["year_built"], h["living_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1975, 1515, 4, 2, 483, True, "6.0")
-    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
+    out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, b = out["320233005"], out["673131025"]
     assert a["land_assessed_value"] == 65512 and a["improvement_assessed_value"] == 110111 and a["total_assessed_value"] == 175623
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 1000 and a["total_taxable_value"] == 167623
@@ -349,7 +349,7 @@ def test_placer_parser():
     db.commit()
     db.close()
     c.module("parser").run(c)
-    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
+    out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, b = out["045600024000"], out["017410073000"]
     assert a["land_assessed_value"] == 260100 and a["improvement_assessed_value"] == 806310 and a["total_assessed_value"] == 1066410
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 1059410
@@ -398,7 +398,7 @@ def test_santa_clara_parser():
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     assert p["27715017"]["address"] == "382 RICHMOND AV SAN JOSE CA 95128" and p["27715017"]["tax_rate_area"] == "17010"
     assert p["00101001"]["lat"] == 37.4 and p["00101001"]["tax_rate_area"] is None
-    out = {r["apn"]: r for r in read(c.curated("assessments_final"))}
+    out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, b = out["27715017"], out["00101001"]
     assert a["land_assessed_value"] == 780861 and a["improvement_assessed_value"] == 373695 and a["total_assessed_value"] == 1154556
     assert a["homeowner_exemption"] == 7000 and a["total_taxable_value"] == 1147556 and a["total_tax"] == 16092.80

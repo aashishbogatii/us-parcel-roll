@@ -1,4 +1,4 @@
-"""Riverside raw.db (ValueHistory JSON) + ArcGIS layers -> curated parcels, assessments_final, characteristics."""
+"""Riverside raw.db (ValueHistory JSON) + ArcGIS layers -> curated parcels, assessments, characteristics."""
 
 import json
 import sqlite3
@@ -25,7 +25,7 @@ def run(county):
          "lot_sqft": round(acreage * 43560) if acreage else None}
         for apn, address, lat, lon, land_use, acreage in parcels], schema.PARCELS), schema.PARCELS, county.curated("parcels"))
     schema.write(pa.Table.from_pylist([assessment(apn, fips, values.get(apn)) for apn, *_ in parcels], schema.ASSESSMENTS),
-                 schema.ASSESSMENTS, county.curated("assessments_final"))
+                 schema.ASSESSMENTS, county.curated("assessments"))
 
     rows = con.sql(f"""
         SELECT PIN AS apn, row_number() OVER (PARTITION BY PIN ORDER BY BUILDING_ID) AS building_number,
