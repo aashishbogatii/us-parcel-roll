@@ -188,8 +188,7 @@ def test_sacramento_parcels_and_parser():
     h, b = chars["22506210020000"], chars["00703520130001"]
     assert (h["living_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["pool"]) == (1102, 1.5, 1960, 273, False)
     assert (b["building_sqft"], b["stories"], b["grade"], b["living_sqft"]) == (1095507, 7, "GoodA", None)
-    s = read(c.curated("sales"))
-    assert len(s) == 1 and str(s[0]["sale_date"]) == "2024-08-26" and s[0]["document_number"] == "202408261120"
+    assert not c.curated("sales").exists()    # deeds have no price
 
 
 def test_alameda_parser():
@@ -254,8 +253,7 @@ def test_san_diego_parser():
     h = read(c.curated("characteristics"))
     assert len(h) == 1 and (h[0]["effective_year"], h[0]["living_sqft"], h[0]["bedrooms"], h[0]["bathrooms"]) == (2003, 1868, 4, 2.5)
     assert (h[0]["garage_spaces"], h[0]["pool"], h[0]["grade"], h[0]["year_built"]) == (2, True, "D070", None)
-    s = read(c.curated("sales"))
-    assert len(s) == 1 and str(s[0]["sale_date"]) == "2024-03-14" and s[0]["document_number"] == "065024" and s[0]["sale_price"] is None
+    assert not c.curated("sales").exists()    # deeds have no price
     out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, vet, none = out["4982603900"], out["2356111900"], out["4507902200"]
     assert len(out) == 3 and a["total_assessed_value"] == 153676 and a["other_assessed_value"] == 0
@@ -360,8 +358,7 @@ def test_placer_parser():
     assert (p["045600024000"]["lot_sqft"], p["045600024000"]["land_use"], p["045600024000"]["tax_rate_area"]) == (21883, "SINGLE FAM RES", "001054")
     h = read(c.curated("characteristics"))[0]
     assert (h["living_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["fireplaces"], h["pool"]) == (984, 2.5, 1972, 400, 1, False)
-    s = read(c.curated("sales"))[0]
-    assert s["document_number"] == "2021R0072978" and str(s["sale_date"]) == "2021-06-02" and s["sale_price"] is None
+    assert not c.curated("sales").exists()    # deeds have no price
 
 
 def test_megabyte_counties_use_shared_code():

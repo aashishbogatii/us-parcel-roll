@@ -7,7 +7,6 @@ import sqlite3
 import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
 
 import duckdb
 import pyarrow as pa
@@ -121,7 +120,7 @@ def scrape(county, limit=None):
     scrape_parcels(county, parcel_list(county), fetch, limit=limit)
 
 
-# --- parse: raw.db + parcels.parquet -> parcels, assessments, characteristics, sales
+# --- parse: raw.db + parcels.parquet -> parcels, assessments, characteristics
 
 def number(text):
     """'$1,519.77' / '-7000' / '' -> float or None"""
@@ -201,7 +200,7 @@ def parse(county):
     fips = county.county_fips
     parcels = pq.read_table(county.inventory_dir / "parcels.parquet").to_pylist()
     raw = read_raw(county)
-    out = {"parcels": [], "assessments": [], "characteristics": [], "sales": []}
+    out = {"parcels": [], "assessments": [], "characteristics": []}    # no sales: the page has the deed but no price
     for p in parcels:
         apn, page = p["apn"], raw.get(p["apn"], [])
         info = next((t for cap, t in page if cap == "Property Information"), {})
@@ -213,12 +212,7 @@ def parse(county):
             "tax_rate_area": info.get("Tax Rate Area(TRA)") or p.get("tax_rate_area"), "neighborhood": p.get("neighborhood")})
         out["assessments"].append(assessment(apn, fips, page))    # ArcGIS land / improvement stay in parcels.parquet only
         out["characteristics"] += buildings(apn, fips, page)
-        doc, day = info.get("Current Document Number"), info.get("Current Document Date")    # M/D/YYYY
-        if doc or day:
-            m, d, y = (day.split("/") + ["", "", ""])[:3] if day else ("", "", "")
-            out["sales"].append({"apn": apn, "county_fips": fips, "document_number": doc or None,
-                                 "sale_date": date(int(y), int(m), int(d)) if y.isdigit() and m.isdigit() and d.isdigit() else None})
     for name, s in (("parcels", schema.PARCELS), ("assessments", schema.ASSESSMENTS),
-                    ("characteristics", schema.CHARACTERISTICS), ("sales", schema.SALES)):
+                    ("characteristics", schema.CHARACTERISTICS)):
         schema.write(pa.Table.from_pylist(out[name], s), s, county.curated(name))
     print(f"  {len(parcels):,} parcels, {len(raw):,} with an Assessor page")

@@ -1,9 +1,8 @@
-"""Sacramento raw.db (assessor API JSON) -> curated parcels, assessments, characteristics, sales."""
+"""Sacramento raw.db (assessor API JSON) -> curated parcels, assessments, characteristics (deeds have no price)."""
 
 import json
 import sqlite3
 import zlib
-from datetime import date
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -73,16 +72,6 @@ def buildings(apn, fips, chars):
     return rows
 
 
-def last_deed(apn, fips, p):
-    day = text(p.get("DocumentDate"))
-    if not day or day[:4] < "1900":    # 1850-09-09 = no deed on record
-        return []
-    book, page = text(p.get("DocumentBook")), text(p.get("DocumentPage"))
-    return [{"apn": apn, "county_fips": fips, "sale_date": date.fromisoformat(day[:10]),
-             "document_number": f"{book}{page}" if book and page else None,    # recorder book (date) + page
-             "deed_type": text(p.get("DocumentTypeDescription"))}]
-
-
 class Writer:
     """Rows -> parquet in chunks, with a fixed schema."""
     def __init__(self, path, schema_):
@@ -109,7 +98,7 @@ def run(county):
     fips = county.county_fips
     out = {name: Writer(county.curated(name), s) for name, s in (
         ("parcels", schema.PARCELS), ("assessments", schema.ASSESSMENTS),
-        ("characteristics", schema.CHARACTERISTICS), ("sales", schema.SALES))}
+        ("characteristics", schema.CHARACTERISTICS))}
     for apn, body in sqlite3.connect(county.raw_dir / "raw.db").execute("SELECT apn, body FROM raw WHERE status = 'ok'"):
         j = json.loads(zlib.decompress(body))
         p = j.get("parcel") or {}
@@ -117,6 +106,5 @@ def run(county):
         if j["values"].get("RollYear") == str(county.year):
             out["assessments"].add([assessment(apn, fips, j["values"])])
         out["characteristics"].add(buildings(apn, fips, j.get("chars")))
-        out["sales"].add(last_deed(apn, fips, p))
     for w in out.values():
         w.close()
