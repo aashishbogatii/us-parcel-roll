@@ -616,3 +616,8 @@ def test_sonoma_parser():
     assert b[0]["building_sqft"] == 4705 and b[0]["living_sqft"] is None and b[0]["units"] == 16 and b[0]["grade"] == "MC050B"
     assert b[1]["apn"] == "002011001000" and b[1]["building_type"] == "secondary (2 buildings)" and b[1]["building_sqft"] == 1034
     assert [(x["sale_date"].isoformat(), x["sale_price"]) for x in s] == [("2023-05-01", 2700000), ("1999-12-15", 350000)]
+
+
+def test_sonoma_dates_before_1970():
+    from scrapers.CA.sonoma.parser import day
+    assert day(-324950400000).isoformat() == "1959-09-15" and day(1682924400000).isoformat() == "2023-05-01"

@@ -1,6 +1,6 @@
 """Sonoma raw.parquet (CRA ArcGIS layer) -> curated parcels, assessments, characteristics, sales."""
 
-from datetime import datetime, timezone
+from datetime import date, timedelta
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -37,7 +37,7 @@ def text(v):
 
 
 def day(ms):
-    return datetime.fromtimestamp(ms / 1000, timezone.utc).date() if ms else None
+    return date(1970, 1, 1) + timedelta(milliseconds=ms) if ms else None    # also before 1970 (negative)
 
 
 def parcel(apn, fips, r):
