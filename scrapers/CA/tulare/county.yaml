@@ -1,0 +1,21 @@
+state: CA
+county: tulare
+county_name: Tulare County
+county_fips: "06107"
+year: 2026
+
+parcels:                        # Tulare County public parcel layer (APN list, lat/lon); its values are an older roll, no situs
+  source_url: https://services2.arcgis.com/bYBANhmQGwSSLC0l/ArcGIS/rest/services/Public_Parcels/FeatureServer/0
+  concurrency: 4
+  fields:                       # our name: the layer's field
+    apn: APN_TXT
+    apn_suffix: SUB
+    land_use: USEDSCRP
+    tax_rate_area: TRA
+    land: LAND_VAL
+    improvement: IMP_VAL
+
+megabyte: tulare                # Assessor print view common1.mptsweb.com/mbap/tulare/asr/AsrPrint/<apn>
+
+scrape:
+  rate: 5                       # req/s; Megabyte Assessor pages held ~6/s per county

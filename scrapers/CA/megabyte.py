@@ -65,6 +65,9 @@ def download_parcels(county):
                else "NULL")
     if "address_if" in fields:    # address only when this field (e.g. the situs street) is filled
         address = f"CASE WHEN nullif(trim(\"{fields['address_if']}\"), '') IS NOT NULL THEN {address} END"
+    apn = f"replace(trim(\"{fields['apn']}\"), '-', '')"
+    if "apn_suffix" in fields:    # APN stored as 9 digits + a separate 3-digit suffix; blank = 000
+        apn += f" || coalesce(nullif(trim(\"{fields['apn_suffix']}\"), ''), '000')"
     out = folder / "parcels.parquet"
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial")
@@ -74,7 +77,7 @@ def download_parcels(county):
                    any_value(land_use) AS land_use, any_value(neighborhood) AS neighborhood,
                    any_value(tax_rate_area) AS tax_rate_area, any_value(land) AS land, any_value(improvement) AS improvement
             FROM (
-                SELECT replace(trim("{fields['apn']}"), '-', '') AS apn, {address} AS address,
+                SELECT {apn} AS apn, {address} AS address,
                        ST_PointOnSurface(ST_GeomFromGeoJSON(geometry)) AS pt, {pick('land_use')}, {pick('neighborhood')},
                        {pick('tax_rate_area')}, {pick('land', '::DOUBLE')}, {pick('improvement', '::DOUBLE')}
                 FROM read_parquet('{full.as_posix()}', hive_partitioning = false) WHERE nullif(trim("{fields['apn']}"), '') IS NOT NULL
@@ -159,12 +162,18 @@ def assessment(apn, fips, page):
                   "other_exemption": value("Other Exemptions"), "total_taxable_value": number(v.get("Net Assessed Value"))}
 
 
+HOME_TYPE = re.compile(r"RESID|HOME|SINGLE FAMILY|CONDO|TOWNHOUSE|DUPLEX|TRIPLEX|\(RES\)|\(R/A\)")
+
+
 def buildings(apn, fips, page):
     rows = []
+    info = next((t for cap, t in page if cap == "Property Information"), {})
+    home_parcel = bool(HOME_TYPE.search(info.get("Property Type", "").upper())) and "PARK" not in info.get("Property Type", "").upper()
     for cap, b in page:
         if cap != "Building Description":
             continue
-        home = "RESID" in b.get("Building Type", "").upper() or (number(b.get("Bedrooms")) or 0) > 0    # type is often blank
+        home = ("RESID" in b.get("Building Type", "").upper() or (number(b.get("Bedrooms")) or 0) > 0
+                or home_parcel)    # building type is often blank; then the parcel's property type decides
         sqft = number(b.get("Building Square Footage")) or None
         full, half = number(b.get("Full Baths")), number(b.get("Half Baths"))
         whole = lambda k: int(number(b.get(k))) if number(b.get(k)) else None

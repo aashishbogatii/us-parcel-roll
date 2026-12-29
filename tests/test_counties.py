@@ -365,7 +365,7 @@ def test_placer_parser():
 
 
 def test_megabyte_counties_use_shared_code():
-    for name in ("CA/placer", "CA/el_dorado", "CA/san_joaquin"):
+    for name in ("CA/placer", "CA/el_dorado", "CA/san_joaquin", "CA/tulare"):
         c = get_county(name)
         assert c.get("megabyte") and c.module("scraper").run.__module__ == "scrapers.CA.megabyte"
         assert c.module("parser").run.__module__ == "scrapers.CA.megabyte"
