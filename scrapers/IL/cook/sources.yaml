@@ -1,0 +1,76 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Cook open data - Assessed Values (uzyt-m557)
+      url: https://datacatalog.cookcountyil.gov/resource/uzyt-m557
+      notes: mailed / certified / board land, bldg, total, HIE per year; updated twice a month; market value = AV / level for classes 1, 2, 3, 5
+    - name: Assessor property details - value summary + current year values
+      url: https://assessorpropertydetails.cookcountyil.gov/Datalets/Datalet.aspx?UseSearch=no&pin={pin}&mode=value_summary_cc
+      notes: market values of incentive classes 4, 6, 7, 8, 9 (also mode=curyear_asmt_values); ~2 requests/s
+  other:
+    - name: PTAXSIM database
+      url: https://ccao-data-public-us-east-1.s3.amazonaws.com/ptaxsim/ptaxsim-2025.0.0.db.bz2
+      notes: Assessor data team; mailed / certified / board AV, exemptions in EAV $ by type, billed tax, tax rates, equalizer; tax years 2006-2025
+    - name: Assessor website PIN page
+      url: https://www.cookcountyassessoril.gov/pin/{pin}
+      notes: market value 2026 + 2025; AWS WAF "Human Verification" after ~40 requests
+    - name: Open data - Board of Review decisions (7pny-nedm), Appeals (y282-6ig3)
+      url: https://datacatalog.cookcountyil.gov/
+      notes: appeal results; not used
+
+parcels:
+  used:
+    - name: Cook open data - Parcel Universe (pabr-t5kh)
+      url: https://datacatalog.cookcountyil.gov/resource/pabr-t5kh
+      notes: class, township, neighborhood, tax code, lat/lon
+    - name: Cook open data - Parcel Addresses (3723-97qp)
+      url: https://datacatalog.cookcountyil.gov/resource/3723-97qp
+      notes: property address (owner / mailing names not downloaded)
+    - name: Assessor class code list
+      url: https://raw.githubusercontent.com/ccao-data/data-architecture/master/dbt/seeds/ccao/ccao.class_dict.csv
+      notes: class descriptions
+  other:
+    - name: Open data - Tax-exempt parcels (vgzx-68gb)
+      url: https://datacatalog.cookcountyil.gov/resource/vgzx-68gb
+      notes: fully exempt parcels
+    - name: County GIS "Current Parcel with Assessment Data"
+      url: https://gis.cookcountyil.gov/traditional/rest/services/cookVwrDynmc/MapServer/44
+      notes: did not respond
+
+characteristics:
+  used:
+    - name: Cook open data - Residential characteristics (x54s-btds)
+      url: https://datacatalog.cookcountyil.gov/resource/x54s-btds
+      notes: per card - year built, sq ft, beds, baths, apartments, type, quality, condition, garage, basement, fireplaces, central air
+    - name: Cook open data - Condominium characteristics (3r7i-mrz4)
+      url: https://datacatalog.cookcountyil.gov/resource/3r7i-mrz4
+      notes: unit sq ft, beds, baths, year built
+    - name: Cook open data - Commercial valuation data (csik-bsws)
+      url: https://datacatalog.cookcountyil.gov/resource/csik-bsws
+      notes: newest worksheet per property - type, building sq ft, year built, investment rating (A-D), units; also income approach (rents, vacancy, NOI, cap rate) not collected
+  other:
+    - name: Open data - Permits (6yjf-dfxs)
+      url: https://datacatalog.cookcountyil.gov/resource/6yjf-dfxs
+      notes: building permits
+
+sales:
+  used:
+    - name: Cook open data - Parcel Sales (wvhk-k5uv)
+      url: https://datacatalog.cookcountyil.gov/resource/wvhk-k5uv
+      notes: 1999 on; date, price (whole deal), document number, parcels in the deal, deed type (buyer / seller names not downloaded)
+  other:
+    - name: Cook County Clerk recorder
+      url: https://ccrd.cookcountyclerkil.gov/i2/default.aspx
+      notes: recorded documents by document number
+
+tax:
+  other:
+    - name: PTAXSIM database
+      url: https://ccao-data-public-us-east-1.s3.amazonaws.com/ptaxsim/ptaxsim-2025.0.0.db.bz2
+      notes: billed tax per PIN once a year's bills exist
+    - name: Cook County Property Info
+      url: https://www.cookcountypropertyinfo.com
+      notes: tax bills, payments; captcha
+    - name: Treasurer
+      url: https://www.cookcountytreasurer.com
+      notes: tax bills; search form only

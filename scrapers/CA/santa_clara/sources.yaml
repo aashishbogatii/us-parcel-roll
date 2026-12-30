@@ -1,0 +1,51 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: TellerOnline tax bill (public portal)
+      url: https://santaclaracounty.telleronline.net/api/public-portal/search?PageId=1&SearchValues[APN]={apn}
+      notes: GET /api/public-portal/xsrf-token first; headers X-XSRF-TOKEN, Btid, Tid, ngsw-bypass; 2026/2027 bill - values, exemptions, net taxable, tax; US connections only (403 otherwise)
+  other:
+    - name: Assessor real property search
+      url: https://www.sccassessor.org/apps2/realpropertysearch.aspx
+      notes: roll values; reCAPTCHA
+    - name: Assessor property search
+      url: https://asr.santaclaracounty.gov/
+      notes: assessed value, deed number; Cloudflare (403)
+
+parcels:
+  used:
+    - name: Santa Clara ArcGIS property layer
+      url: https://maps.santaclaracounty.gov/server/rest/services/property/SCCProperty/MapServer/0
+      notes: APN, address, lat/lon
+  other:
+    - name: County open data (Parcels)
+      url: https://data.sccgov.org/
+      notes: same as ArcGIS
+    - name: San Jose open data (Parcels, building permits)
+      url: https://data.sanjoseca.gov/
+      notes: APN, lot, polygon; permits
+
+characteristics:
+  used: []
+  other:
+    - name: Assessor bulk data
+      notes: characteristics file; paid (~$585 on the 2021 form)
+    - name: ArcGIS building footprints
+      url: https://maps.santaclaracounty.gov/server/rest/services/basic/SCCBuildings/MapServer/0
+      notes: footprints + height, no APN
+
+sales:
+  used: []
+  other:
+    - name: Assessor bulk data
+      notes: 2-year sales file with prices; paid
+
+tax:
+  used:
+    - name: TellerOnline tax bill (public portal)
+      url: https://santaclaracounty.telleronline.net/api/public-portal/search?PageId=1&SearchValues[APN]={apn}
+      notes: total tax
+  other:
+    - name: Tax collector
+      url: https://dtac.santaclaracounty.gov/
+      notes: bill lookup; Cloudflare (403)

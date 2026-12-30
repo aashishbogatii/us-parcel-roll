@@ -1,0 +1,48 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: LA County ArcGIS parcel layer
+      url: https://public.gis.lacounty.gov/public/rest/services/LACounty_Cache/LACounty_Parcel/MapServer/0
+      notes: 2026 roll (Roll_Year field); land, improvements, personal property, fixtures, exemptions; bulk
+  other:
+    - name: Assessor portal assessment history
+      url: https://portal.assessor.lacounty.gov/api/parcel_assessmenthistory?ain={apn}
+      notes: every roll year since the 1970s, exemptions, reason codes; JSON per parcel
+    - name: Assessor portal parcel detail
+      url: https://portal.assessor.lacounty.gov/api/parceldetail?ain={apn}
+      notes: current roll + 2027 roll in preparation, base year values
+
+parcels:
+  used:
+    - name: LA County ArcGIS parcel layer
+      url: https://public.gis.lacounty.gov/public/rest/services/LACounty_Cache/LACounty_Parcel/MapServer/0
+      notes: address, lat/lon
+    - name: Assessor portal parcel detail
+      url: https://portal.assessor.lacounty.gov/api/parceldetail?ain={apn}
+      notes: usable lot sq ft, use code + type, zoning, tax rate area, appraisal cluster
+  other:
+    - name: Assessor portal parcel changes
+      url: https://portal.assessor.lacounty.gov/api/parcel_parcelchange?ain={apn}
+      notes: splits / merges
+
+characteristics:
+  used:
+    - name: Assessor portal parcel detail
+      url: https://portal.assessor.lacounty.gov/api/parceldetail?ain={apn}
+      notes: every building (SubParts) - design type, quality class, year built, effective year, sq ft, beds, baths, units
+  other:
+    - name: LA County ArcGIS parcel layer
+      url: https://public.gis.lacounty.gov/public/rest/services/LACounty_Cache/LACounty_Parcel/MapServer/0
+      notes: first 5 buildings only
+
+sales:
+  used:
+    - name: Assessor portal ownership history
+      url: https://portal.assessor.lacounty.gov/api/parcel_ownershiphistory?ain={apn}
+      notes: every transfer - date, document, type / reason, parcels, DTT sale price ($9 / blank = no tax paid)
+
+tax:
+  other:
+    - name: Tax collector bill
+      url: https://ttc.lacounty.gov/secured-property-tax-results
+      notes: POST ain + timestamp; bill PDF with each tax line and total; ~0.5 parcels/s

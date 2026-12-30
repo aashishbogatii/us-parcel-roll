@@ -1,0 +1,64 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Assessor value history API
+      url: https://ca-riverside-acr.publicaccessnow.com/API/RPA/ValueHistory/Data?pin={apn}&year=10
+      notes: headers ModuleId 409, TabId 65, Accept application/json; tax year 2026; values + every exemption by type; ~3/s safe (6/s got 403s)
+  other:
+    - name: ArcGIS layer 100 CREST_TAXYEAR
+      url: https://gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer/100
+      notes: 2027 draft roll, values + exemptions; bulk
+    - name: RivCoView assessment info
+      url: https://rivcoview.rivcoacr.org/data/ajaxcalls/db/getData.php
+      notes: POST qtype=assessment_info, field=mv_Location:PIN, value={apn}; values 2022-2026 + net taxable, no exemption split; max 1/s
+    - name: Assessor quick search
+      url: https://ca-riverside-acr.publicaccessnow.com/DesktopModules/QuickSearch/API/Module/GetData?keywords={apn}
+      notes: 2026 net value only
+
+parcels:
+  used:
+    - name: ArcGIS layers 50 PARCELS_CREST + 30 CONDOMINIUMS_CREST
+      url: https://gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer
+      notes: APN, address, polygon -> lat/lon, class code, acreage; bulk
+  other:
+    - name: ArcGIS layer 70 CREST_GENERAL
+      url: https://gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer/70
+      notes: class code, prime base year, business use code
+    - name: ArcGIS layer 90 CREST_RECORDED_BOOK
+      url: https://gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer/90
+      notes: recorder map, book / page, lot, block, subdivision
+
+characteristics:
+  used:
+    - name: ArcGIS layer 80 CREST_PROPERTY_CHAR
+      url: https://gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer/80
+      notes: one row per building - year built, stories, living / total area, beds, baths, quality, garage type + sq ft, pool, fireplace, cooling, roof, design type; bulk table
+  other:
+    - name: Assessor property page
+      url: https://ca-riverside-acr.publicaccessnow.com/PropertySearch/Valuation.aspx?p={apn}&a={apn}
+      notes: floor areas by part, construction class, structural elements, room counts, features with year (pool, solar)
+    - name: RivCoView assessment info
+      url: https://rivcoview.rivcoacr.org/data/ajaxcalls/db/getData.php
+      notes: building type, year built, effective year, areas, quality, condition, beds, baths, solar
+
+sales:
+  used: []
+  other:
+    - name: Assessor property page
+      url: https://ca-riverside-acr.publicaccessnow.com/PropertySearch/Valuation.aspx?p={apn}&a={apn}
+      notes: full transfer history (1974 on) with document number + sale price; HTML; same server as the value API
+    - name: RivCoView assessment info
+      url: https://rivcoview.rivcoacr.org/data/ajaxcalls/db/getData.php
+      notes: last 5 sales with price, sale type, Qualified flag; max 1/s (~10.5 days)
+    - name: Assessor property report
+      url: https://ca-riverside-acr.publicaccessnow.com/PropertySearch/Valuation/PropertyReport.aspx?p={apn}
+      notes: PDF download per parcel
+
+tax:
+  other:
+    - name: Tax collector
+      url: https://ca-riverside-ttc.publicaccessnow.com/
+      notes: 2026 bill, tax, net taxable, exemptions; 4 requests per parcel
+    - name: RivCoView assessment info
+      url: https://rivcoview.rivcoacr.org/data/ajaxcalls/db/getData.php
+      notes: 2024 tax by district only

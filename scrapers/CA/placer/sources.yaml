@@ -1,0 +1,49 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Assessor print view (Megabyte)
+      url: https://common1.mptsweb.com/mbap/placer/asr/AsrPrint/{apn}
+      notes: current roll, no year on the page (matched the 2026 bills); land, structure, fixtures, growing, PP, MH, HOX, other exemptions, net
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=placer&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: values for the year asked + total tax; issued ~Oct; mixes up parcels past ~6/s (shared with San Joaquin)
+    - name: Public_Parcels ArcGIS
+      url: https://services6.arcgis.com/PArfeTGcwA9RGNzN/arcgis/rest/services/Public_Parcels/FeatureServer/0
+      notes: LandValue / Structure, no roll year; fallback for unscraped parcels
+
+parcels:
+  used:
+    - name: Public_Parcels ArcGIS
+      url: https://services6.arcgis.com/PArfeTGcwA9RGNzN/arcgis/rest/services/Public_Parcels/FeatureServer/0
+      notes: APN list (taxable flag), address, polygon -> lat/lon
+    - name: Assessor print view
+      url: https://common1.mptsweb.com/mbap/placer/asr/AsrPrint/{apn}
+      notes: lot size, property type, TRA
+
+characteristics:
+  used:
+    - name: Assessor print view
+      url: https://common1.mptsweb.com/mbap/placer/asr/AsrPrint/{apn}
+      notes: every building - type, sq ft, units, garage size, year built, beds, full / half baths, fireplaces, pools
+  other:
+    - name: Assessor page
+      url: https://common1.mptsweb.com/mbap/placer/Asr/AsrMain/{apn}
+      notes: same fields but only one building
+
+sales:
+  used:
+    - name: Assessor print view (current deed)
+      url: https://common1.mptsweb.com/mbap/placer/asr/AsrPrint/{apn}
+      notes: current document number + date; no price
+  other:
+    - name: none with prices found
+
+tax:
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=placer&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: total tax; not collected now
+    - name: Tax collector (Megabyte)
+      url: https://common3.mptsweb.com/MBC/placer/tax/main/{apn}/2026/0000
+      notes: installments, tax lines, no values

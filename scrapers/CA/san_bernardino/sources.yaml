@@ -1,0 +1,66 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Assessor Secured Roll file (monthly)
+      url: https://arc.sbcounty.gov/wp-content/uploads/sites/70/arcforms/Secured-Roll.zip
+      notes: tilde-separated, 903,818 parcels; land, improvement, personal property, exemptions, HOX flag, use, TRA, acres, tax status, base year; names and addresses hidden (Gov. Code 7928.205). Matched the 2026-27 bill on 0108301020000 and 0108301010000 (2027 base year)
+      layout: https://arc.sbcounty.gov/wp-content/uploads/sites/70/arcforms/Secured-UnsecuredRollFileUpdatedMonthlyRecordLayout.pdf
+  other:
+    - name: govPIMS property information portal
+      url: https://arcpropertyinfo.sbcounty.gov
+      notes: connection times out; user guide https://arcpropertyinfo.sbcounty.gov/files/User_Guide.pdf
+    - name: Tax Collector property tax search (Grant Street)
+      url: https://www.sbcountyatc.gov/tax-services/property-tax
+      notes: per parcel - situs address, 2026 bill with land / improvements / PP / exemptions / net, tax by agency; JavaScript app
+    - name: San Bernardino County Parcel Dataset
+      url: https://services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/San_Bernardino_County_Parcel_Dataset/FeatureServer/0
+      notes: roll values without a roll year (not used for values)
+    - name: Unsecured Roll file
+      url: https://arc.sbcounty.gov/wp-content/uploads/sites/70/arcforms/Unsecured-Roll.zip
+      notes: business property, not parcels
+    - name: Secured public roll with legal (layout)
+      url: https://arc.sbcounty.gov/wp-content/uploads/sites/70/arcforms/NPP891-SecuredPublicRollWLegal.pdf
+
+parcels:
+  used:
+    - name: Assessor Secured Roll file
+      url: https://arc.sbcounty.gov/wp-content/uploads/sites/70/arcforms/Secured-Roll.zip
+      notes: APN list (13-digit PARCEL), use code, TRA, acres
+    - name: SBC Address Points
+      url: https://maps.sbcounty.gov/gis/rest/services/AddressDataManagement/SBC_Site_Addresses/FeatureServer/0
+      notes: 875,014 points, 653,807 with PRCLNUM (9-digit APN); address + point location; one per parcel (current, no unit first)
+    - name: San Bernardino County Parcel Dataset
+      url: https://services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/San_Bernardino_County_Parcel_Dataset/FeatureServer/0
+      notes: Latitude / Longitude for parcels without an address point; NEIGHBOR (Assessor neighborhood code)
+  other:
+    - name: County parcel polygons
+      url: https://maps.sbcounty.gov/arcgis/rest/services/Hosted/Parcels/FeatureServer/0
+      notes: 839,477 parcels, apn + shape only
+    - name: Parcel maps (monthly)
+      url: https://arc.sbcounty.gov/wp-content/uploads/sites/70/files/ParcelMaps-2026-06.zip
+    - name: Parcel Change Master File (layout)
+      url: https://arc.sbcounty.gov/wp-content/uploads/sites/70/arcforms/NPP858-ParcelChangeMasterFile.pdf
+      notes: splits / combinations / renumbering
+    - name: Tax Rate Areas 2026
+      url: https://services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/Tax_Rate_Areas_2026/FeatureServer
+
+characteristics:
+  used:
+    - name: Assessor PIMS Property Characteristics file
+      url: https://arc.sbcounty.gov/wp-content/uploads/sites/70/arcforms/PIMSPropertyCharacteristics_20260617_7928_205.zip
+      notes: 2026-06-17, one row per building; SFR (size, floors, basement, year built, effective year, beds, baths, rooms, quality, garage, pool, fireplaces) and other buildings (use, structure type / quality, gross leasable, units, avg unit size, stories, apartment bed/bath mix); lot, view, utilities; addresses and NEIGHBORHOOD blank
+
+sales:
+  other:
+    - name: Assessor PIMS Property Characteristics file
+      notes: latest deed date + number, acquisition date; no price (not kept)
+    - name: Recorder index
+      url: https://arcselfservice.sbcounty.gov/web/search/DOCSEARCH184S2
+      notes: recorded documents; no price shown
+    - name: Paid vendors listed by the Assessor
+      notes: ParcelQuest (https://assr.parcelquest.com/impl/SBDASSR), Avenu, CoreLogic, DataTree, Property Insight
+
+tax:
+  other:
+    - name: Tax Collector property tax search
+      url: https://www.sbcountyatc.gov/tax-services/property-tax

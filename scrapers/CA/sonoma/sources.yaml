@@ -1,0 +1,49 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Clerk-Recorder-Assessor ParcelsPublic layer
+      url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0
+      notes: Value601RollYear = 2026; land, structure, fixtures, growing, PP, MH, HOX, other exemption, net; 21/21 matched the 2026 bill. Owner CRA, steward ISD-GIS; attribution "County of Sonoma"; description mentions attributes "licensed for internal use ONLY"
+  other:
+    - name: Assessor print view (Megabyte)
+      url: https://common1.mptsweb.com/mbap/sonoma/asr/AsrPrint/{apn}
+      notes: current working value (001-011-005-000 already changed after the roll); no building tables
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=sonoma&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: values + total tax
+    - name: Historical property values layer
+      url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/Historical_Property_Values_WM/FeatureServer
+      notes: not examined yet
+
+parcels:
+  used:
+    - name: CRA ParcelsPublic layer
+      url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0
+      notes: 189,308 rows -> 188,546 assessments (Asmt, 12 digits); situs, Lat/Long, acres / sq ft, use code + type, TRA, Williamson Act
+  other:
+    - name: CRA ParcelsPublicShapeFile layer
+      url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublicShapeFile/FeatureServer/0
+      notes: same data, short field names
+    - name: Other socogis parcel services
+      url: https://socogis.sonomacounty.ca.gov/map/rest/services
+      notes: OneStopMapPublic/One_Stop_Parcels, rovpublic/Parcel_2024_2025, AGCOMMPublic/Sonoma_County_Parcels, PictometrySecure (internal); host only resolves from some networks
+
+characteristics:
+  used:
+    - name: CRA ParcelsPublic layer
+      url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0
+      notes: primary building (size, year built, effective year, beds, baths, half baths, rooms, stories, quality class, units, attached garage, fireplaces) + one secondary summary (count, size, units, garages); HasPool
+
+sales:
+  used:
+    - name: CRA ParcelsPublic layer
+      url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0
+      notes: current + prior sale - recording date, doc number, price, transfer type (FV / LL), multi-parcel flag
+  other:
+    - name: Property data for sale
+      url: https://sonomacounty.gov/administrative-support-and-fiscal-services/clerk-recorder-assessor/assessor/property-data-for-sale-to-the-public
+
+tax:
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=sonoma&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML

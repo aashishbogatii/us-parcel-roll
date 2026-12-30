@@ -1,0 +1,43 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: OC Assessor assessed value lookup
+      url: https://assessedvalue.ocassessor.gov/query.php?apn={apn}
+      notes: JSON, 2026; values + one exemption
+  other:
+    - name: OC Treasurer tax bill API
+      url: https://taxbill.octreasurer.gov/ttcwebapi/api/v1/parceldetail/lookup
+      notes: POST; values + total tax; needs a session cookie
+
+parcels:
+  used:
+    - name: OC GIS legal lots (GeoJSON)
+      url: https://data-ocpw.opendata.arcgis.com/maps/e2c8332606da4e51ad941cacfd2c24ed
+      notes: address, lat/lon; ~1.5 GB download
+
+characteristics:
+  used: []
+  other:
+    - name: OC Assessor property information
+      url: https://ocassessor.gov/page/property-information-and-parcel-maps
+      notes: no characteristics online; refers to ParcelQuest or the public counter (500 S. Main, Orange)
+    - name: ParcelQuest
+      url: https://www.parcelquest.com
+      notes: beds, baths, sq ft, lot, garage, year built; paid (free "Lite" is limited, captcha)
+    - name: Parcels_OC ArcGIS
+      url: https://services1.arcgis.com/9lDFdeC4JIBgML6L/ArcGIS/rest/services/Parcels_OC/FeatureServer
+      notes: living area, year built, pool; "Token Required"; likely Orange County, Florida
+    - name: Vendors (landrecords.us, reportallusa.com)
+      notes: year built, living area; paid
+
+sales:
+  used: []
+  other:
+    - name: none found
+      notes: not published free
+
+tax:
+  other:
+    - name: OC Treasurer tax bill API
+      url: https://taxbill.octreasurer.gov/ttcwebapi/api/v1/parceldetail/lookup
+      notes: total tax; needs a session cookie; ~50 at once (500 gave 403s)

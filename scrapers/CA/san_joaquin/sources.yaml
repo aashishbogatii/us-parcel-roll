@@ -1,0 +1,44 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=sanjoaquin&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: values, exemptions, net taxable, tax; same server as Placer (mixes up parcels past ~6/s)
+  other:
+    - name: San Joaquin ArcGIS parcels
+      url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
+      notes: VALUE_ROLL_YEAR + original 2026 roll values; fallback when no bill
+    - name: Assessor page (Megabyte)
+      url: https://common1.mptsweb.com/mbap/sanjoaquin/Asr/AsrMain/{apn}
+      notes: values, exemptions, last deed, characteristics; not tested (print view likely at /asr/AsrPrint/{apn})
+
+parcels:
+  used:
+    - name: San Joaquin ArcGIS parcels
+      url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
+      notes: address, polygon -> lat/lon, land size, TRA, use code, Williamson Act
+
+characteristics:
+  used:
+    - name: San Joaquin ArcGIS parcels
+      url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
+      notes: year built, stories, beds, full / half baths, fireplace, living area, pool / spa, garage, quality class, units (not in the curated files yet)
+  other:
+    - name: Assessor page (Megabyte)
+      url: https://common1.mptsweb.com/mbap/sanjoaquin/Asr/AsrMain/{apn}
+      notes: not tested
+
+sales:
+  used: []
+  other:
+    - name: none with prices found
+
+tax:
+  used:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=sanjoaquin&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: total tax
+  other:
+    - name: Tax collector (Megabyte)
+      url: https://common3.mptsweb.com/MBC/sanjoaquin/tax/main/{apn}/2026/0000
+      notes: installments, tax lines, no values

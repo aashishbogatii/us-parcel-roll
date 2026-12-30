@@ -1,0 +1,51 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Alameda County ArcGIS parcel boundaries
+      url: https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Parcels/FeatureServer/0
+      notes: no roll-year field; matches propinfo Roll Year 2026; land, imps, CLCA, HOEX, OTEX, net; bulk
+  other:
+    - name: Assessor property info
+      url: https://propinfo.acgov.org/
+      notes: values by roll year (30 years); Blazor app behind a bot check, manual only
+    - name: Assessor value look-up
+      url: https://www.acassessor.org/homeowners/assessed-value-look-up/
+      notes: 403 for scripts
+
+parcels:
+  used:
+    - name: Alameda County ArcGIS parcel boundaries
+      url: https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Parcels/FeatureServer/0
+      notes: address, centroid (Web Mercator), use code, TRA
+
+characteristics:
+  used: []
+  other:
+    - name: Assessor data for sale
+      url: https://aspawebq.acgov.org/assessor/resources/fee-schedule.htm
+      notes: 'Entire Property Characteristic File - $20,000 on the 2016 schedule (https://aspawebq.acgov.org/forms/assessor/feeschedule.pdf); call (510) 272-3787; owners get theirs free with ID'
+    - name: ReportAllUSA
+      url: https://reportallusa.com/store/california/6001
+      notes: paid parcel file (~$400)
+    - name: Land Records
+      url: https://landrecords.us/documentation/coverage/counties/06-001-alameda
+      notes: paid; lists year built
+    - name: City open data (Oakland, Berkeley, Fremont, Hayward)
+      notes: no building characteristics found
+
+sales:
+  used: []
+  other:
+    - name: Alameda County ArcGIS parcel boundaries
+      url: https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Parcels/FeatureServer/0
+      notes: latest document series + date only, no price; not collected
+    - name: Assessor
+      notes: sales not online (sold by the Assessor)
+
+tax:
+  other:
+    - name: Tax collector search
+      url: https://propertytax.alamedacountyca.gov/search
+      notes: 2026-27 bill, total tax, installments; CSRF token flow, not working from a script
+    - name: AC Property mobile app
+      notes: value, taxes, map; not checked

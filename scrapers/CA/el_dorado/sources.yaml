@@ -1,0 +1,58 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Assessor print view (Megabyte)
+      url: https://common1.mptsweb.com/mbap/eldorado/asr/AsrPrint/{apn}
+      notes: current roll, no year on the page (079-121-022-000 matched the 2026-27 bill); land, structure, fixtures, growing, PP, MH, HOX, other exemptions, net
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=eldorado&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: values + total tax for the year asked; not collected
+    - name: El Dorado County GIS parcel layer
+      url: https://services.arcgis.com/UHg8l1wC48WQyDSO/arcgis/rest/services/Parcels/FeatureServer/1
+      notes: LAND_VAL / STRUCT_VAL, no roll year; fallback for parcels without a page
+
+parcels:
+  used:
+    - name: El Dorado County GIS parcel layer (owner edcgis)
+      url: https://services.arcgis.com/UHg8l1wC48WQyDSO/arcgis/rest/services/Parcels/FeatureServer/1
+      notes: 119,926 rows, updated 2026-12-17; PRCL_12DIGIT, address (no city), use code, neighborhood, acreage, TRA, districts
+    - name: Assessor print view
+      url: https://common1.mptsweb.com/mbap/eldorado/asr/AsrPrint/{apn}
+      notes: lot size (acres), property type, TRA
+  other:
+    - name: County GIS map service
+      url: https://gis.eldoradocounty.ca.gov/mapping/rest/services/Property/Parcels/MapServer
+      notes: lists no layers; times out from non-US connections
+
+characteristics:
+  used:
+    - name: Assessor print view
+      url: https://common1.mptsweb.com/mbap/eldorado/asr/AsrPrint/{apn}
+      notes: every building - sq ft, unfinished sq ft, units, year built, beds, full / half baths, fireplaces, pools (building type usually blank)
+  other:
+    - name: Assessor data request (Master Assessment Roll with physical characteristics)
+      url: https://www.eldoradocounty.ca.gov/County-Government/County-Departments/Assessor/Data-Requests
+      notes: purchase
+
+sales:
+  used:
+    - name: Assessor print view (current deed)
+      url: https://common1.mptsweb.com/mbap/eldorado/asr/AsrPrint/{apn}
+      notes: current document number + date; no price
+  other:
+    - name: 2-Year Transfer List
+      url: https://www.eldoradocounty.ca.gov/County-Government/County-Departments/Assessor/Data-Requests
+      notes: every transfer in the last 2 years; purchase, or view-only on the office kiosks
+    - name: Online historical property details
+      notes: change-of-ownership history for 2018 and prior (per the county's data page); not found online
+    - name: Recorder-Clerk Official Records Index
+      notes: recorded deeds per parcel; search and purchase, no prices
+    - name: ParcelQuest
+      notes: full history; paid
+
+tax:
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=eldorado&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: total tax, installments

@@ -1,0 +1,47 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Assessor print view (Megabyte)
+      url: https://common1.mptsweb.com/mbap/tulare/asr/AsrPrint/{apn}
+      notes: current roll, no year on the page; 14/14 random parcels matched the 2026-27 bill
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=tulare&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: values + total tax; not collected
+    - name: Tulare County Public_Parcels layer
+      url: https://services2.arcgis.com/bYBANhmQGwSSLC0l/ArcGIS/rest/services/Public_Parcels/FeatureServer/0
+      notes: LAND_VAL / IMP_VAL / PP_VAL / exemptions from an older roll (001-051-002: 75,749 land vs 83,631 on the page); kept in inventory only
+
+parcels:
+  used:
+    - name: Tulare County Public_Parcels layer (DATA_OWNER "Tulare Co.")
+      url: https://services2.arcgis.com/bYBANhmQGwSSLC0l/ArcGIS/rest/services/Public_Parcels/FeatureServer/0
+      notes: 159,318 rows -> 159,099 parcels; APN_TXT (9 digits) + SUB (3 digits); TRA, use code, zoning, acres; no situs address
+    - name: Assessor print view
+      url: https://common1.mptsweb.com/mbap/tulare/asr/AsrPrint/{apn}
+      notes: situs address, lot size, property type, TRA
+  other:
+    - name: City of Tulare UGB parcels
+      url: https://maps.tulare.ca.gov/server/rest/services/Hosted/Public_Parcels__Tulare_County/FeatureServer/0
+      notes: 21,276 parcels, city growth boundary only; geometry + APN + links to the Megabyte page
+    - name: County ihost GIS server (TulareCountyParcels, PublicParcels)
+      url: https://ihost.tularecounty.ca.gov/ihost/rest/services
+      notes: host does not resolve
+
+characteristics:
+  used:
+    - name: Assessor print view
+      url: https://common1.mptsweb.com/mbap/tulare/asr/AsrPrint/{apn}
+      notes: every building - sq ft, unfinished sq ft, units, year built, beds, full / half baths, fireplaces, pool, garage; building type blank
+
+sales:
+  used:
+    - name: Assessor print view (current deed)
+      url: https://common1.mptsweb.com/mbap/tulare/asr/AsrPrint/{apn}
+      notes: current document number + date; no price
+
+tax:
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=tulare&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: total tax, installments

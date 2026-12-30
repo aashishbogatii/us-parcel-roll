@@ -1,0 +1,23 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name:
+      url:
+      notes:
+  other: []
+
+parcels:
+  used: []
+  other: []
+
+characteristics:
+  used: []
+  other: []
+
+sales:
+  used: []
+  other: []
+
+tax:
+  used: []
+  other: []

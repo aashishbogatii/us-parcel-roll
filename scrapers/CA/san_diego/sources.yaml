@@ -1,0 +1,54 @@
+# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+assessment:
+  used:
+    - name: Assessor 2026 secured roll search
+      url: https://www.sdarcc.gov/bin/cosd/parcel-request?parcelNumber={apn}
+      notes: JSON, Assessment_year 2026; land, improvements, fixtures, PP, total exemptions, net taxable
+  other:
+    - name: SANDAG ArcGIS parcel layer
+      url: https://geo.sandag.org/server/rest/services/Hosted/Parcels/FeatureServer/0
+      notes: asr_land / asr_impr / asr_total, no roll year; used as fallback until a parcel is scraped
+
+parcels:
+  used:
+    - name: SANDAG ArcGIS parcel layer
+      url: https://geo.sandag.org/server/rest/services/Hosted/Parcels/FeatureServer/0
+      notes: address, State Plane x/y -> lat/lon, usable sq ft / acreage, use code, zone code, TRA
+  other:
+    - name: County GIS parcels (LEAMS)
+      url: https://gis-public.sandiegocounty.gov/arcgis/rest/services/DPW/LEAMS_Reference/MapServer/16
+      notes: same Assessor record as SANDAG, 65 fields
+
+characteristics:
+  used:
+    - name: SANDAG ArcGIS parcel layer
+      url: https://geo.sandag.org/server/rest/services/Hosted/Parcels/FeatureServer/0
+      notes: effective year (no year built), living area, beds, baths, garage / carport stalls, pool, units, quality class, view
+  other:
+    - name: ParcelQuest (via the Assessor)
+      url: https://www.sdarcc.gov/content/arcc/home/divisions/assessor/parcel-quest-disclaimer.html
+      notes: characteristics incl. year built; 25 free searches per 30 days, then paid
+    - name: Assessor property information
+      url: https://www.sdarcc.gov/content/arcc/home/divisions/assessor/property-records.html
+      notes: says characteristics are online only through ParcelQuest
+
+sales:
+  used:
+    - name: SANDAG ArcGIS parcel layer (last deed)
+      url: https://geo.sandag.org/server/rest/services/Hosted/Parcels/FeatureServer/0
+      notes: docdate (MMDDYY), docnmbr, doctype code; no price
+  other:
+    - name: Recorder Official Records Index
+      url: https://arcc-acclaim.sdcounty.ca.gov/
+      notes: deeds (date, type, parties), no prices; "Access Denied" (Akamai) from a non-US connection
+    - name: ParcelQuest
+      notes: sales; paid
+
+tax:
+  other:
+    - name: Tax collector special assessments
+      url: https://specialassessments.sandiegocounty.gov/SpecialAssessments/GetResults
+      notes: POST parcelnumber; fiscal year, values, exemptions, tax rate, base tax, special assessments, total tax; ~3/s safe (3.6/s blocked after ~10 min)
+    - name: Payment portal
+      url: https://wps.sdttc.com/webpayments/CoSDTreasurer2/search
+      notes: installments, bill PDF; amounts 0 once paid
