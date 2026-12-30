@@ -1,0 +1,143 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  roll_search: Assessor secured roll search (JSON), www.sdarcc.gov/bin/cosd/parcel-request?parcelNumber=<apn>
+  gis_parcels: SANDAG ArcGIS parcel layer, geo.sandag.org/server/rest/services/Hosted/Parcels/FeatureServer/0
+  county_yaml: scrapers/CA/san_diego/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per apn in the parcel layer; the layer row with the highest asr_total per apn
+  fields:
+    apn:
+      source: gis_parcels
+      field: apn
+    apn_source:
+      source: gis_parcels
+      field: apn
+      rule: same as apn
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: gis_parcels
+      field: situs_address, situs_fraction, situs_pre_dir, situs_street, situs_suffix, situs_post_dir, situs_suite, situs_community, situs_zip
+      rule: joined with spaces; situs_address 0 dropped; CA added when situs_street is filled; first 5 characters of situs_zip
+    lat:
+      source: gis_parcels
+      field: y_coord
+      rule: State Plane EPSG:2230 x_coord, y_coord to WGS84
+    lon:
+      source: gis_parcels
+      field: x_coord
+      rule: State Plane EPSG:2230 x_coord, y_coord to WGS84
+    lot_sqft:
+      source: gis_parcels
+      field: usable_sq_feet
+      rule: 0 = null
+      fallback: acreage x 43560, rounded
+    land_use_code:
+      source: gis_parcels
+      field: nucleus_use_cd
+    zoning:
+      source: gis_parcels
+      field: nucleus_zone_cd
+    tax_rate_area:
+      source: gis_parcels
+      field: tranum
+
+assessments:
+  rows: one per parcel; roll search values when its Assessment_year = roll year, else parcel layer values
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: roll_search
+      field: Land_Value
+      fallback: gis_parcels asr_land
+    improvement_assessed_value:
+      source: roll_search
+      field: Improvements_Value
+      fallback: gis_parcels asr_impr
+    other_assessed_value:
+      source: roll_search
+      field: Fixtures_value + Personal_property_value
+    total_assessed_value:
+      source: roll_search
+      field: Total_assessed_value
+      fallback: gis_parcels asr_total
+    homeowner_exemption:
+      source: roll_search
+      field: Total_exemptions_value
+      rule: the total when gis_parcels ownerocc = Y and the total is at most 7000, else 0
+    other_exemption:
+      source: roll_search
+      field: Total_exemptions_value
+      rule: total exemptions - homeowner exemption
+    total_taxable_value:
+      source: roll_search
+      field: Net_taxable_value
+
+characteristics:
+  rows: one per parcel with total_lvg_area, bedrooms or unitqty above 0; building_number 1
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: gis_parcels
+      rule: always 1
+    effective_year:
+      source: gis_parcels
+      field: year_effective
+      rule: 2-digit year; 00 to (roll year - 1) mod 100 = 2000s, later = 1900s; null when 00 and no living area
+    living_area_sqft:
+      source: gis_parcels
+      field: total_lvg_area
+      rule: 0 = null
+    bedrooms:
+      source: gis_parcels
+      field: bedrooms
+      rule: 0 = null
+    bathrooms:
+      source: gis_parcels
+      field: baths
+      rule: baths / 10 (025 = 2.5); 0 = null
+    units:
+      source: gis_parcels
+      field: unitqty
+      rule: as integer
+    grade:
+      source: gis_parcels
+      field: qual_class_shape
+    garage_spaces:
+      source: gis_parcels
+      field: garage_stalls
+      rule: 0 = null
+    carport_spaces:
+      source: gis_parcels
+      field: carport_stalls
+      rule: 0 = null
+    pool:
+      source: gis_parcels
+      field: pool
+      rule: Y = true, N = false, else null

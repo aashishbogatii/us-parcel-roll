@@ -1,0 +1,40 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+# Skeleton from the built files: python -m parcelroll declare ST/county
+sources:
+  assessor: <Assessor source name and URL>
+  county_yaml: scrapers/<ST>/<county>/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: <one row per ...>
+  fields:
+    apn:
+      source: assessor
+      field: <source field>
+      rule: <normalization, e.g. dashes removed, 12 digits>
+    apn_source:
+      source: assessor
+      field: <source field>
+    county_fips:
+      source: county_yaml
+      field: county_fips
+
+assessments:
+  rows: <one row per ...>
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: assessor
+      field: <source field>

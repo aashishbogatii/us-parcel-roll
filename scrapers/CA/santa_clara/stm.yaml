@@ -1,0 +1,77 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  assessor_roll: Assessor current roll layer (AIMS, RY 2026), services6.arcgis.com/BRNxRvKPYa4vNEI7/arcgis/rest/services/PCLS_AIMS_RY2020/FeatureServer/1
+  gis_parcels: Santa Clara County ArcGIS property layer, maps.santaclaracounty.gov/server/rest/services/property/SCCProperty/MapServer/0
+  county_yaml: scrapers/CA/santa_clara/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN in the roll layer or the GIS layer (full join on APN); roll rows kept only when the trimmed APN has 8 characters, one per APN (highest LAND + IMPROV + STRUCTURE + FIXED_EQ + PERS_PROP); GIS rows with empty APN dropped, one per APN (row with geometry first)
+  fields:
+    apn:
+      source: assessor_roll
+      field: APN
+      rule: as in the layer
+      fallback: gis_parcels APN when the APN is not in the roll layer
+    apn_source:
+      source: assessor_roll
+      field: APN
+      rule: no separate original form; equal to apn
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: assessor_roll
+      field: HOUSE_NUM + HOUSE_SUFF, ST_DIR, ST_NAME, ST_TYP, UNIT_NUM, CITY, "CA", SITUS_ZIP
+      rule: used when HOUSE_NUM > 0; blank parts skipped
+      fallback: gis_parcels SITUS_HOUSE_NUMBER, SITUS_HOUSE_NUMBER_SUFFIX, SITUS_STREET_DIRECTION, SITUS_STREET_NAME, SITUS_STREET_TYPE, SITUS_UNIT_NUMBER, SITUS_CITY_NAME, "CA", SITUS_ZIP_CODE when SITUS_STREET_NAME is filled
+    lat:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84; empty for APNs only in the roll layer
+    lon:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84; empty for APNs only in the roll layer
+    tax_rate_area:
+      source: assessor_roll
+      field: TRA
+      fallback: gis_parcels TAX_RATE_AREA (any value per APN)
+
+assessments:
+  rows: one per APN in the roll layer; trimmed APN of 8 characters only, one per APN (highest LAND + IMPROV + STRUCTURE + FIXED_EQ + PERS_PROP); empty values count as 0
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: assessor_roll
+      field: LAND
+    improvement_assessed_value:
+      source: assessor_roll
+      field: IMPROV + STRUCTURE
+    other_assessed_value:
+      source: assessor_roll
+      field: FIXED_EQ + PERS_PROP
+    total_assessed_value:
+      source: assessor_roll
+      field: LAND + IMPROV + STRUCTURE + FIXED_EQ + PERS_PROP
+    homeowner_exemption:
+      source: assessor_roll
+      field: HO_EX_VAL
+    other_exemption:
+      source: assessor_roll
+      field: EXVAL_2
+    total_taxable_value:
+      source: assessor_roll
+      rule: total_assessed_value - HO_EX_VAL - EXVAL_2, not below 0

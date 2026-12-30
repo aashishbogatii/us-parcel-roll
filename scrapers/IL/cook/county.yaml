@@ -36,13 +36,3 @@ incentive_classes: ["4", "6", "7", "8", "9"]    # market value not derivable fro
 scrape:
   rate: 1                       # parcels/s (2 requests per parcel); 5+ requests/s time out
   threads: 2                    # 10 threads time out; 2 verified
-
-fields:                          # columns this county provides (python -m parcelroll declare)
-  assessments: [apn, apn_source, county_fips, address, land_assessed_value, improvement_assessed_value, total_assessed_value,
-                land_market_value, improvement_market_value, total_market_value, home_improvement_exemption]
-  characteristics: [apn, apn_source, county_fips, address, building_number, building_type, year_built, living_area_sqft,
-                    building_sqft, bedrooms, bathrooms, units, stories, total_rooms, grade, condition,
-                    heating, cooling, roof_type, exterior_wall, garage_spaces, basement_type, fireplaces]
-  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use_code, land_use, tax_rate_area,
-            neighborhood]
-  sales: [apn, apn_source, county_fips, address, sale_date, sale_price, document_number, num_parcels, deed_type]

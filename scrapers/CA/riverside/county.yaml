@@ -17,4 +17,3 @@ roll_url: https://ca-riverside-acr.publicaccessnow.com/API/RPA/ValueHistory/Data
 
 scrape:
   rate: 3                       # requests/s; 6/s triggers 403s from the AWS load balancer; effective throughput ~2/s
-

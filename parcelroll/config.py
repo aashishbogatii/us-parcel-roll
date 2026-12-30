@@ -43,6 +43,7 @@ class County:
     year: int           # roll year
     root: Path          # folder that contains scrapers/
     cfg: dict = field(repr=False)
+    stm: dict = field(default=None, repr=False)    # stm.yaml: source-to-target mapping of the curated files
 
     @property
     def id(self):
@@ -56,6 +57,13 @@ class County:
                 return default
             node = node[part]
         return node
+
+    @property
+    def declared(self):
+        """{curated file: [columns]} from stm.yaml, or None without one."""
+        if not self.stm:
+            return None
+        return {name: list(spec["fields"]) for name, spec in self.stm.items() if name != "sources"}
 
     def secret(self, name):
         """Value of env var <STATE>_<COUNTY>_<NAME>."""
@@ -99,6 +107,8 @@ class County:
 def get_county(county_id, year=None, root=REPO_ROOT):
     """'CA/orange' -> County."""
     state, slug = county_id.strip("/").split("/")
-    cfg = yaml.safe_load((root / "scrapers" / state.upper() / slug / "county.yaml").read_text(encoding="utf-8"))
+    folder = root / "scrapers" / state.upper() / slug
+    cfg = yaml.safe_load((folder / "county.yaml").read_text(encoding="utf-8"))
+    stm = folder / "stm.yaml"
     return County(str(cfg["state"]).upper(), str(cfg["county"]), str(cfg["county_fips"]).zfill(5),
-                  int(year or cfg["year"]), root, cfg)
+                  int(year or cfg["year"]), root, cfg, yaml.safe_load(stm.read_text(encoding="utf-8")) if stm.exists() else None)

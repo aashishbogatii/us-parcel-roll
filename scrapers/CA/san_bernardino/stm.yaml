@@ -1,0 +1,187 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  secured_roll: Assessor Secured Roll file (Secured-Roll.zip, tilde-separated), linked from arc.sbcounty.gov/property-information/
+  pims_characteristics: Assessor PIMS Property Characteristics file (PIMSPropertyCharacteristics_<date>.zip, tilde-separated), linked from arc.sbcounty.gov/property-information/
+  address_points: SBC Site Addresses layer, maps.sbcounty.gov/gis/rest/services/AddressDataManagement/SBC_Site_Addresses/FeatureServer/0
+  parcel_layer: San Bernardino County Parcel Dataset, services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/San_Bernardino_County_Parcel_Dataset/FeatureServer/0
+  county_yaml: scrapers/CA/san_bernardino/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per Secured Roll row
+  fields:
+    apn:
+      source: secured_roll
+      field: PARCEL
+      rule: as written (13 digits)
+    apn_source:
+      source: secured_roll
+      field: PARCEL
+      rule: copy of apn (no separate source form)
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: address_points
+      field: FULLADDR + MUNICIPALITY + ROV_ZIPC
+      rule: joined with spaces; matched on PRCLNUM = first 9 digits of PARCEL; one point per PRCLNUM, Current status first, then without UNITID; points with blank PRCLNUM or FULLADDR skipped
+    lat:
+      source: address_points
+      field: geometry y
+      rule: WGS84, same point as address
+      fallback: parcel_layer Latitude, matched on APN = first 9 digits of PARCEL
+    lon:
+      source: address_points
+      field: geometry x
+      rule: WGS84, same point as address
+      fallback: parcel_layer Longitude, matched on APN = first 9 digits of PARCEL
+    lot_sqft:
+      source: secured_roll
+      field: AREA ACRE
+      rule: acres x 43560; 0 or blank counts as empty
+    land_use_code:
+      source: secured_roll
+      field: USE
+    tax_rate_area:
+      source: secured_roll
+      field: TRA
+    neighborhood:
+      source: parcel_layer
+      field: NEIGHBOR
+      rule: matched on APN = first 9 digits of PARCEL
+
+assessments:
+  rows: one per Secured Roll row
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: secured_roll
+      field: LAND VALUE
+      rule: blank counts as 0
+    improvement_assessed_value:
+      source: secured_roll
+      field: IMPR VALUE
+      rule: blank counts as 0
+    other_assessed_value:
+      source: secured_roll
+      field: PERS PROP VALUE
+      rule: blank counts as 0
+    total_assessed_value:
+      source: secured_roll
+      rule: land + improvement + personal property
+    homeowner_exemption:
+      source: secured_roll
+      field: HOX INDICATOR, EXEM VALUE
+      rule: lesser of 7000 and EXEM VALUE when HOX INDICATOR is 1, else 0
+    other_exemption:
+      source: secured_roll
+      field: EXEM VALUE
+      rule: EXEM VALUE - homeowner exemption
+    total_taxable_value:
+      source: secured_roll
+      rule: land + improvement + personal property - EXEM VALUE
+
+characteristics:
+  rows: one per PIMS row with SFRS-SEQ > 0 (residential building) plus one per PIMS row with OTHR-SEQ > 0 (other building); PARCEL-NBR must be in the Secured Roll
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: pims_characteristics
+      field: SFRS-SEQ; OTHR-SEQ
+      rule: residential rows SFRS-SEQ; other-building rows 100 + OTHR-SEQ
+    building_type:
+      source: pims_characteristics
+      field: SFRS-CONST-TYPE; OTHR-USE + OTHR-STRUC-TYPE
+      rule: residential rows "residential <SFRS-CONST-TYPE>"; other-building rows "use <OTHR-USE> <OTHR-STRUC-TYPE>"
+    year_built:
+      source: pims_characteristics
+      field: SFRS-CONST-YEAR; OTHR-CONST-YEAR
+      rule: residential rows from the first, other-building rows from the second; 0 counts as empty
+    effective_year:
+      source: pims_characteristics
+      field: SFRS-EFF-YEAR; OTHR-EFF-YEAR
+      rule: residential rows from the first, other-building rows from the second; 0 counts as empty
+    living_area_sqft:
+      source: pims_characteristics
+      field: SFRS-SIZE
+      rule: residential rows; 0 counts as empty
+    building_sqft:
+      source: pims_characteristics
+      field: OTHR-GRO-LEASE
+      rule: other-building rows; 0 counts as empty
+      fallback: OTHR-NBR-UNITS x OTHR-AVG-SF-UNITS
+    bedrooms:
+      source: pims_characteristics
+      field: SFRS-NBR-BDRM
+      rule: residential rows; 0 counts as empty
+    bathrooms:
+      source: pims_characteristics
+      field: SFRS-NBR-BATH
+      rule: residential rows, as published; 0 counts as empty
+    units:
+      source: pims_characteristics
+      field: OTHR-NBR-UNITS
+      rule: other-building rows; 0 counts as empty
+    stories:
+      source: pims_characteristics
+      field: SFRS-FLR2-SIZE, SFRS-FLR3-SIZE; OTHR-NBR-STORIES
+      rule: residential rows 1 + (floor 2 size > 0) + (floor 3 size > 0); other-building rows OTHR-NBR-STORIES, 0 counts as empty
+    total_rooms:
+      source: pims_characteristics
+      field: SFRS-TOTAL-ROOM
+      rule: residential rows; 0 counts as empty
+    grade:
+      source: pims_characteristics
+      field: SFRS-QUALITY; OTHR-STRUC-QUAL
+      rule: residential rows from the first ("0" counts as empty), other-building rows from the second
+    garage_spaces:
+      source: pims_characteristics
+      field: SFRS-GARG-STALL
+      rule: residential rows; 0 counts as empty
+    garage_sqft:
+      source: pims_characteristics
+      field: SFRS-GARG-SQF
+      rule: residential rows; 0 counts as empty
+    carport_spaces:
+      source: pims_characteristics
+      field: SFRS-PORT-STALL
+      rule: residential rows; 0 counts as empty
+    carport_sqft:
+      source: pims_characteristics
+      field: SFRS-PORT-SQF
+      rule: residential rows; 0 counts as empty
+    total_basement_sqft:
+      source: pims_characteristics
+      field: SFRS-BAS1-SIZE + SFRS-BAS2-SIZE
+      rule: residential rows; 0 counts as empty
+    fireplaces:
+      source: pims_characteristics
+      field: SFRS-NBR-FIRPLC
+      rule: residential rows; blank counts as 0
+    pool:
+      source: pims_characteristics
+      field: SFRS-POOL-TYPE
+      rule: residential rows; true unless blank or 0

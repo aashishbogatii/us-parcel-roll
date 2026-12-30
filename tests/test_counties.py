@@ -17,6 +17,8 @@ def data_root(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
 
 
+stm = lambda **files: {name: {"rows": "", "fields": {col: {"source": "x"} for col in cols}} for name, cols in files.items()}
+
 def read(path):
     return pq.ParquetFile(path).read().to_pylist()
 
@@ -683,7 +685,7 @@ def test_san_bernardino_parser():
 
 
 def test_fields_profile(capsys):
-    """fields.parquet: observed counts against the declared list; declare prints the list from filled columns."""
+    """fields.parquet: observed counts against the stm.yaml fields; declare prints an stm skeleton from filled columns."""
     from dataclasses import replace
     from parcelroll import profile, schema
     c = get_county("CA/sonoma")
@@ -691,15 +693,16 @@ def test_fields_profile(capsys):
                                        {"apn": "2", "county_fips": "06097", "building_sqft": 900.0}], schema.CHARACTERISTICS),
                  schema.CHARACTERISTICS, c.curated("characteristics"))
     profile.declare(c)
-    assert "  characteristics: [apn, county_fips, living_area_sqft, building_sqft]" in capsys.readouterr().out
-    profile.run(replace(c, cfg={**c.cfg, "fields": {"characteristics": ["apn", "county_fips", "living_area_sqft", "bedrooms"]}}))
+    out = capsys.readouterr().out
+    assert "characteristics:" in out and "    living_area_sqft:" in out and "    building_sqft:" in out and "heating" not in out
+    profile.run(replace(c, stm=stm(characteristics=["apn", "county_fips", "living_area_sqft", "bedrooms"])))
     rows = {r["field"]: r for r in read(c.curated("fields"))}
     assert (rows["living_area_sqft"]["filled"], rows["living_area_sqft"]["filled_pct"], rows["living_area_sqft"]["status"]) == (1, 50.0, "ok")
     assert rows["bedrooms"]["status"] == "missing" and rows["building_sqft"]["status"] == "unexpected"
     assert rows["heating"]["status"] == "not_provided" and rows["heating"]["filled"] == 0    # blank text counts as empty
     out = capsys.readouterr().out
     assert "characteristics.bedrooms is missing" in out and "characteristics.building_sqft is unexpected" in out
-    profile.run(replace(c, cfg={k: v for k, v in c.cfg.items() if k != "fields"}))
+    profile.run(replace(c, stm=None))
     assert {r["status"] for r in read(c.curated("fields"))} == {"undeclared"}
 
 
@@ -710,7 +713,7 @@ def test_scrape_record_and_manifest(capsys):
     from parcelroll import manifest, profile, schema
     from parcelroll.scrape import record
     c = get_county("CA/sonoma")
-    c = replace(c, cfg={**c.cfg, "fields": {"parcels": ["apn", "county_fips"]}})
+    c = replace(c, stm=stm(parcels=["apn", "county_fips"]))
     db = sqlite3.connect(c.raw_dir / "raw.db")
     db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
     db.executemany("INSERT INTO raw VALUES (?, ?, NULL, '')", [("1", "ok"), ("2", "no_data"), ("3", "error"), ("9", "ok")])
@@ -728,8 +731,7 @@ def test_scrape_record_and_manifest(capsys):
     assert manifest.run(c, profile.run(c))["ready"] and "READY" in capsys.readouterr().out
     schema.write(pa.Table.from_pylist([{"apn": "1-2", "county_fips": "06097"}], schema.ASSESSMENTS), schema.ASSESSMENTS,
                  c.curated("assessments"))
-    m = manifest.run(c, profile.run(replace(c, cfg={**c.cfg, "fields": {"parcels": ["apn", "county_fips"],
-                                                                       "assessments": ["apn", "county_fips"]}})))
+    m = manifest.run(c, profile.run(replace(c, stm=stm(parcels=["apn", "county_fips"], assessments=["apn", "county_fips"]))))
     assert m["problems"] == ["assessments: 1 APNs with characters other than letters and digits", "assessments: 1 APNs not in parcels"]
 
 
@@ -763,3 +765,22 @@ def test_copy_parcel_columns():
     assert p["087009300900"]["apn_source"] == "087009300900" and p["087000903900"]["apn_source"] == "87-9-39"
     assert [(r["apn"], r["apn_source"], r["address"], r["total_assessed_value"]) for r in a] == [
         ("087009300900", "087009300900", None, 2.0), ("087000903900", "87-9-39", "1 MAIN ST", 1.0)]    # row order kept
+
+
+def test_stm_files(tmp_path):
+    """Every stm.yaml names schema columns, defined sources and only known keys; the workbook has one sheet per county."""
+    from openpyxl import load_workbook
+    from parcelroll import schema, stm as stm_book
+    columns = {"parcels": schema.PARCELS.names, "assessments": schema.ASSESSMENTS.names,
+               "characteristics": schema.CHARACTERISTICS.names, "sales": schema.SALES.names}
+    counties = stm_book.counties()
+    assert counties
+    for c in counties:
+        sources = c.stm["sources"]
+        for name, spec in c.declared.items():
+            assert spec[:3] == ["apn", "apn_source", "county_fips"], (c.id, name)
+            assert set(spec) <= set(columns[name]), (c.id, name, set(spec) - set(columns[name]))
+            for col, m in c.stm[name]["fields"].items():
+                assert set(m) <= {"source", "field", "rule", "fallback"} and m["source"] in sources, (c.id, name, col)
+    path = stm_book.write(tmp_path / "stm.xlsx")
+    assert load_workbook(path).sheetnames == ["overview"] + [f"{c.state} {c.county}" for c in counties]

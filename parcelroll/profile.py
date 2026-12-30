@@ -1,15 +1,12 @@
-"""fields.parquet: how full each curated column is (observed), checked against county.yaml fields: (declared)."""
+"""fields.parquet: how full each curated column is (observed), checked against the stm.yaml fields (declared)."""
 
 import duckdb
 import pyarrow as pa
 
 from parcelroll import schema
 
-WIDTH = 110
-
-
 def kind(name):
-    """Curated file name -> its key in fields: (Cook's assessments_<stage> files share 'assessments')."""
+    """Curated file name -> its key in stm.yaml (Cook's assessments_<stage> files share 'assessments')."""
     return "assessments" if name.startswith("assessments_") else name
 
 
@@ -37,7 +34,7 @@ def status(declared, filled):
 
 def run(county):
     """Write fields.parquet and warn when a declared field is empty or an undeclared one is filled."""
-    fields = county.get("fields")
+    fields = county.declared
     rows = observe(county)
     for r in rows:
         listed = fields.get(kind(r["file"])) if fields else None
@@ -48,27 +45,19 @@ def run(county):
             print(f"  WARNING: {r['file']}.{r['field']} is {r['status']} "
                   f"({'declared but empty' if r['status'] == 'missing' else 'filled but not declared'})")
     if not fields:
-        print(f"  no fields: in county.yaml; run: python -m parcelroll declare {county.id}")
+        print(f"  no stm.yaml; run: python -m parcelroll declare {county.id}")
     schema.write(pa.Table.from_pylist(rows, schema.FIELDS), schema.FIELDS, county.curated("fields"))
     return rows
 
 
 def declare(county):
-    """Print a fields: block for county.yaml from the filled columns of the current curated files."""
+    """Print an stm.yaml skeleton from the filled columns of the current curated files."""
     found = {}
     for r in observe(county):
-        if r["filled"]:
-            found.setdefault(kind(r["file"]), [])
-            if r["field"] not in found[kind(r["file"])]:
-                found[kind(r["file"])].append(r["field"])
-    lines = ["fields:                          # columns this county provides (python -m parcelroll declare)"]
+        if r["filled"] and r["field"] not in found.setdefault(kind(r["file"]), []):
+            found[kind(r["file"])].append(r["field"])
+    lines = ["sources:", "  <name>: <source description and url>"]
     for name, cols in found.items():
-        line = f"  {name}: ["
-        for i, col in enumerate(cols):
-            piece = col + (", " if i < len(cols) - 1 else "]")
-            if len(line) + len(piece) > WIDTH:
-                lines.append(line.rstrip())
-                line = " " * (len(name) + 5)
-            line += piece
-        lines.append(line)
+        lines += ["", f"{name}:", "  rows: <one row per ...>", "  fields:"]
+        lines += [f"    {col}:\n      source: <name>\n      field: <source field>" for col in cols]
     print("\n".join(lines))

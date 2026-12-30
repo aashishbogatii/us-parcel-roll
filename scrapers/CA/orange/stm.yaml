@@ -1,0 +1,82 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  assessor_lookup: OC Assessor assessed value lookup (JSON), assessedvalue.ocassessor.gov/query.php?apn=<apn>
+  legal_lots: OC GIS legal lots with attributes, ocgis.com/arcpub/rest/services/LegalLotsAttributeOpenData/FeatureServer/0
+  county_yaml: scrapers/CA/orange/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN in the legal lots layer (lots grouped by APN, any value per column); lots with empty AssessmentNo dropped
+  fields:
+    apn:
+      source: legal_lots
+      field: AssessmentNo
+      rule: dashes removed
+    apn_source:
+      source: legal_lots
+      field: AssessmentNo
+      rule: no separate original form; equal to apn
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: legal_lots
+      field: SiteAddress, SiteCityState, SiteZip5
+      rule: used when SiteAddress is not blank, SITUS NA or NO SITUS; SiteZip5 00000 skipped
+    lat:
+      source: legal_lots
+      field: geometry
+      rule: point on surface of a lot polygon, WGS84
+    lon:
+      source: legal_lots
+      field: geometry
+      rule: point on surface of a lot polygon, WGS84
+    land_use:
+      source: legal_lots
+      field: GPLU_DESC
+      rule: General Plan land use description; trimmed, blank becomes empty
+    zoning:
+      source: legal_lots
+      field: ZC_DETAIL
+      rule: trimmed; blank becomes empty
+
+assessments:
+  rows: one per parcel; values empty when the lookup has no ok response for the county.yaml year
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: assessor_lookup
+      field: data.land_value
+    improvement_assessed_value:
+      source: assessor_lookup
+      field: data.improvement
+    other_assessed_value:
+      source: assessor_lookup
+      field: data.other_improvement + data.personal_property
+      rule: empty values count as 0
+    total_assessed_value:
+      source: assessor_lookup
+      field: data.gross_value
+    homeowner_exemption:
+      source: assessor_lookup
+      field: data.exemption_amount
+      rule: when data.exemption_type is 7, else 0
+    other_exemption:
+      source: assessor_lookup
+      field: data.exemption_amount
+      rule: when data.exemption_type is not 7, else 0
+    total_taxable_value:
+      source: assessor_lookup
+      rule: data.gross_value - data.exemption_amount (empty exemption counts as 0)

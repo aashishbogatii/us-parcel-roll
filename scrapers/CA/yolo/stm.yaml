@@ -1,0 +1,90 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  assessor_page: Assessor print view (Megabyte), common1.mptsweb.com/mbap/yolo/asr/AsrPrint/<apn>
+  gis_parcels: Yolo County GIS parcel layer (Parcels_Public), gis.yolocounty.gov/ext/rest/services/Public/Parcels_Public/FeatureServer/0
+  county_yaml: scrapers/CA/yolo/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per MPTS_ASMT_NUMBER in the GIS parcel layer
+  fields:
+    apn:
+      source: gis_parcels
+      field: MPTS_ASMT_NUMBER
+      rule: 12 digits
+    apn_source:
+      source: assessor_page
+      field: Assessor Parcel Number(APN)
+      rule: as shown on the page (dashed)
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: assessor_page
+      field: SitusAddr
+      rule: used when it starts with a house number; "(unincorporated)" removed
+      fallback: gis_parcels Situs_Address
+    lat:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84
+    lon:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84
+    lot_sqft:
+      source: assessor_page
+      field: Lot Size(SqFt)
+      fallback: Lot Size(Acres) x 43560
+    land_use_code:
+      source: gis_parcels
+      field: LU_LandUseCode
+      rule: Assessor use code
+      fallback: when blank in the layer, the code the layer gives the same Assessor Property Type
+    land_use:
+      source: gis_parcels
+      field: LU_Descr
+      rule: description of LU_LandUseCode
+      fallback: assessor_page Property Type when blank in the layer
+    tax_rate_area:
+      source: assessor_page
+      field: Tax Rate Area(TRA)
+      fallback: gis_parcels Roll_TRA
+
+assessments:
+  rows: one per parcel; values empty when the parcel has no Assessor page
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: assessor_page
+      field: Roll Values / Land
+    improvement_assessed_value:
+      source: assessor_page
+      field: Roll Values / Structural Imprv + Growing Imprv.
+    other_assessed_value:
+      source: assessor_page
+      field: Roll Values / Fixtures Real Property + Fixtures Personal Property + Personal Property + Manufactured Homes
+    total_assessed_value:
+      source: assessor_page
+      rule: land + improvement + other
+    homeowner_exemption:
+      source: assessor_page
+      field: Roll Values / Homeowners Exemption(HOX)
+    other_exemption:
+      source: assessor_page
+      field: Roll Values / Other Exemptions
+    total_taxable_value:
+      source: assessor_page
+      field: Roll Values / Net Assessed Value

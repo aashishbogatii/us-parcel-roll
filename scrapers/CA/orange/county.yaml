@@ -12,8 +12,3 @@ roll_url: https://assessedvalue.ocassessor.gov/query.php
 
 scrape:
   rate: 330                     # requests/s; sustained without errors at 100 threads
-
-fields:                          # columns this county provides (python -m parcelroll declare)
-  assessments: [apn, apn_source, county_fips, address, land_assessed_value, improvement_assessed_value, other_assessed_value,
-                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
-  parcels: [apn, apn_source, county_fips, address, lat, lon, land_use, zoning]

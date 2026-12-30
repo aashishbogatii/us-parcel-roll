@@ -62,7 +62,7 @@ def run(county, fields):
         if status.get(kind):
             problems.append(f"{kind} fields: {', '.join(status[kind])}")
     if status.get("undeclared"):
-        problems.append("fields not declared in county.yaml")
+        problems.append("fields not declared (no stm.yaml)")
 
     out = {"county": county.id, "year": county.year, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "code": code_version(county.root), "scrape": scrape, "files": files,

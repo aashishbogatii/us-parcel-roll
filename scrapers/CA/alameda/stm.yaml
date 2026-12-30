@@ -1,0 +1,83 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  gis_parcels: Alameda County ArcGIS parcel layer with Assessor roll values, services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Parcels/FeatureServer/0
+  county_yaml: scrapers/CA/alameda/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN in the layer, first occurrence kept; rows with empty TotalNetValue dropped
+  fields:
+    apn:
+      source: gis_parcels
+      field: APN
+      rule: dashed parts (book, page, parcel, sub-parcel) zero-padded to 3, 4, 3, 2 digits, 12 characters
+    apn_source:
+      source: gis_parcels
+      field: APN
+      rule: as in the layer (dashed), trimmed
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: gis_parcels
+      field: SitusAddress
+      rule: trimmed; blank becomes empty
+    lat:
+      source: gis_parcels
+      field: CENTROID_Y
+      rule: Web Mercator converted to WGS84 latitude
+    lon:
+      source: gis_parcels
+      field: CENTROID_X
+      rule: Web Mercator converted to WGS84 longitude
+    land_use_code:
+      source: gis_parcels
+      field: UseCode
+      rule: trimmed; blank becomes empty
+    tax_rate_area:
+      source: gis_parcels
+      field: TRAPrimary
+      rule: trimmed; blank becomes empty
+
+assessments:
+  rows: one per parcel, same rows as parcels
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: gis_parcels
+      field: Land + CLCALand
+      rule: empty values count as 0
+    improvement_assessed_value:
+      source: gis_parcels
+      field: Imps + CLCAImps
+      rule: empty values count as 0
+    other_assessed_value:
+      source: gis_parcels
+      rule: total_assessed_value - land_assessed_value - improvement_assessed_value
+    total_assessed_value:
+      source: gis_parcels
+      field: TotalNetValue + HOEX + OTEX
+      rule: empty exemptions count as 0
+    homeowner_exemption:
+      source: gis_parcels
+      field: HOEX
+      rule: empty becomes 0
+    other_exemption:
+      source: gis_parcels
+      field: OTEX
+      rule: empty becomes 0
+    total_taxable_value:
+      source: gis_parcels
+      field: TotalNetValue

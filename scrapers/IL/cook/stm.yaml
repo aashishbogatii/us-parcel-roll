@@ -1,0 +1,225 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  assessed_values: Assessor open data, Assessed Values (uzyt-m557), roll year, datacatalog.cookcountyil.gov/resource/uzyt-m557
+  parcel_universe: Assessor open data, Parcel Universe (pabr-t5kh), roll year, datacatalog.cookcountyil.gov/resource/pabr-t5kh
+  addresses: Assessor open data, Parcel Addresses (3723-97qp), roll year, datacatalog.cookcountyil.gov/resource/3723-97qp
+  residential: Assessor open data, Residential Characteristics (x54s-btds), roll year, datacatalog.cookcountyil.gov/resource/x54s-btds
+  condos: Assessor open data, Condominium Characteristics (3r7i-mrz4), roll year, datacatalog.cookcountyil.gov/resource/3r7i-mrz4
+  commercial: Assessor open data, Commercial Valuation Data (csik-bsws), all years, newest worksheet per key PIN, datacatalog.cookcountyil.gov/resource/csik-bsws
+  sales: Assessor open data, Parcel Sales (wvhk-k5uv), all years, datacatalog.cookcountyil.gov/resource/wvhk-k5uv
+  class_dict: Assessor class code list, raw.githubusercontent.com/ccao-data/data-architecture/master/dbt/seeds/ccao/ccao.class_dict.csv
+  property_details: Assessor property details value summary and current year values, assessorpropertydetails.cookcountyil.gov/Datalets/Datalet.aspx?pin=<pin>&mode=value_summary_cc / curyear_asmt_values
+  county_yaml: scrapers/IL/cook/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per PIN in the Parcel Universe for the roll year; first row kept when a PIN repeats
+  fields:
+    apn:
+      source: parcel_universe
+      field: pin
+      rule: 14 digits, as published
+    apn_source:
+      source: parcel_universe
+      field: pin
+      rule: same as apn (no separate source form)
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: addresses
+      field: prop_address_full, prop_address_city_name, prop_address_zipcode_1
+      rule: '"<prop_address_full>, <prop_address_city_name>, IL <prop_address_zipcode_1>"; empty when prop_address_full is empty; first row per PIN'
+    lat:
+      source: parcel_universe
+      field: lat
+    lon:
+      source: parcel_universe
+      field: lon
+    lot_sqft:
+      source: residential
+      field: char_land_sf
+      rule: largest value across the PIN's cards
+      fallback: commercial landsf (newest worksheet of the key PIN)
+    land_use_code:
+      source: parcel_universe
+      field: class
+      rule: Assessor class code
+    land_use:
+      source: class_dict
+      field: class_desc
+      rule: description of class, joined on class_code
+    tax_rate_area:
+      source: parcel_universe
+      field: tax_code
+    neighborhood:
+      source: parcel_universe
+      field: nbhd_code
+
+assessments:
+  rows: files assessments_mailed, assessments_certified, assessments_final; one per Assessed Values row of the roll year with the stage total filled (mailed_tot, certified_tot, board_tot); stage columns prefixed mailed_, certified_, board_; not limited to Parcel Universe PINs
+  fields:
+    apn:
+      source: assessed_values
+      field: pin
+    apn_source:
+      source: parcels
+      field: apn_source
+      fallback: apn when the PIN is not in parcels
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: assessed_values
+      field: <stage>_land
+      rule: mailed_land, certified_land or board_land by file
+    improvement_assessed_value:
+      source: assessed_values
+      field: <stage>_bldg
+      rule: mailed_bldg, certified_bldg or board_bldg by file
+    total_assessed_value:
+      source: assessed_values
+      field: <stage>_tot
+      rule: mailed_tot, certified_tot or board_tot by file
+    land_market_value:
+      source: assessed_values
+      field: <stage>_land
+      rule: divided by the county.yaml level for the first digit of class (1, 2, 3 = 0.10; 5 = 0.25), rounded
+      fallback: property_details Land MV (incentive classes 4, 6, 7, 8, 9 and classes without a level), only when the stage has the same assessed values and total market value as the latest stage shown
+    improvement_market_value:
+      source: assessed_values
+      field: <stage>_bldg
+      rule: divided by the county.yaml level for the first digit of class (1, 2, 3 = 0.10; 5 = 0.25), rounded
+      fallback: property_details Building MV (incentive classes 4, 6, 7, 8, 9 and classes without a level), only when the stage has the same assessed values and total market value as the latest stage shown
+    total_market_value:
+      source: assessed_values
+      field: <stage>_tot
+      rule: divided by the county.yaml level for the first digit of class (1, 2, 3 = 0.10; 5 = 0.25), rounded
+      fallback: property_details value summary market value of the roll year row for the stage (CCAOVALUE mailed, CCAOFINAL certified, BORVALUE final), newest row per stage
+    home_improvement_exemption:
+      source: assessed_values
+      field: <stage>_hie
+      rule: mailed_hie, certified_hie or board_hie by file
+
+characteristics:
+  rows: one per residential card, one per condo unit (parking spaces and common areas dropped), one per commercial key PIN (newest worksheet); PINs in the Parcel Universe only; no dedup
+  fields:
+    apn:
+      source: residential
+      field: pin
+      fallback: condos pin; commercial keypin with dashes removed
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: residential
+      field: card
+      rule: residential and condos card; empty for commercial rows
+    building_type:
+      source: residential
+      field: char_type_resd
+      rule: condos "Condominium unit"; commercial property_type_use
+    year_built:
+      source: residential
+      field: char_yrblt
+      rule: condos char_yrblt; commercial yearbuilt
+    living_area_sqft:
+      source: residential
+      field: char_bldg_sf
+      rule: condos char_unit_sf; empty for commercial rows
+    building_sqft:
+      source: commercial
+      field: bldgsf
+      rule: commercial rows only
+    bedrooms:
+      source: residential
+      field: char_beds
+      rule: condos char_bedrooms
+    bathrooms:
+      source: residential
+      field: char_fbath + char_hbath
+      rule: full + 0.5 x half (half blank = 0, full blank = empty); condos char_full_baths + char_half_baths
+    units:
+      source: residential
+      field: char_apts
+      rule: None = 1, Two = 2 ... Six = 6; condos 1; commercial tot_units
+    stories:
+      source: residential
+      field: char_type_resd
+      rule: 1 Story = 1, 1.5 Story = 1.5, 2 Story = 2, 3 Story + = 3; commercial stories, 0 = empty
+    total_rooms:
+      source: residential
+      field: char_rooms
+    grade:
+      source: residential
+      field: char_cnst_qlty
+      rule: commercial investmentrating, upper case
+    condition:
+      source: residential
+      field: char_repair_cnd
+    heating:
+      source: residential
+      field: char_heat
+    cooling:
+      source: residential
+      field: char_air
+    roof_type:
+      source: residential
+      field: char_roof_cnst
+    exterior_wall:
+      source: residential
+      field: char_ext_wall
+    garage_spaces:
+      source: residential
+      field: char_gar1_size
+      rule: first number in the text
+    basement_type:
+      source: residential
+      field: char_bsmt
+    fireplaces:
+      source: residential
+      field: char_frpl
+
+sales:
+  rows: one per Parcel Sales row (all years) with sale_price > 0 and pin in the Parcel Universe; sale filter flags not applied; no dedup
+  fields:
+    apn:
+      source: sales
+      field: pin
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    sale_date:
+      source: sales
+      field: sale_date
+      rule: date part
+    sale_price:
+      source: sales
+      field: sale_price
+      rule: price of the whole deal
+    document_number:
+      source: sales
+      field: doc_no
+    num_parcels:
+      source: sales
+      field: num_parcels_sale
+    deed_type:
+      source: sales
+      field: mydec_deed_type
+      fallback: deed_type

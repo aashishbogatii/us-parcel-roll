@@ -1,0 +1,186 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  gis_parcels: LA County ArcGIS parcel layer, public.gis.lacounty.gov/public/rest/services/LACounty_Cache/LACounty_Parcel/MapServer/0
+  portal_detail: Assessor portal parcel detail (JSON), portal.assessor.lacounty.gov/api/parceldetail?ain=<apn>
+  portal_ownership: Assessor portal ownership history (JSON), portal.assessor.lacounty.gov/api/parcel_ownershiphistory?ain=<apn>
+  county_yaml: scrapers/CA/los_angeles/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per AIN in the parcel layer with Roll_Year = roll year; one layer row per AIN (no ordering)
+  fields:
+    apn:
+      source: gis_parcels
+      field: AIN
+    apn_source:
+      source: gis_parcels
+      field: AIN
+      rule: same as apn
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: gis_parcels
+      field: SitusFullAddress
+      rule: trimmed; empty = null
+    lat:
+      source: gis_parcels
+      field: CENTER_LAT
+      rule: 0 = null
+    lon:
+      source: gis_parcels
+      field: CENTER_LON
+      rule: 0 = null
+    lot_sqft:
+      source: portal_detail
+      field: Parcel.UsableSqftLot
+      rule: 0 = null
+      fallback: Parcel.SqftLot
+    land_use_code:
+      source: portal_detail
+      field: Parcel.UseCode
+    land_use:
+      source: portal_detail
+      field: Parcel.UseType
+    zoning:
+      source: portal_detail
+      field: Parcel.ZoningPDB
+    tax_rate_area:
+      source: portal_detail
+      field: Parcel.TaxRateArea
+    neighborhood:
+      source: portal_detail
+      field: Parcel.Cluster
+
+assessments:
+  rows: one per AIN in the parcel layer with Roll_Year = roll year; one layer row per AIN (no ordering)
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: gis_parcels
+      field: Roll_LandValue
+      rule: null = 0
+    improvement_assessed_value:
+      source: gis_parcels
+      field: Roll_ImpValue
+      rule: null = 0
+    other_assessed_value:
+      source: gis_parcels
+      field: Roll_PersPropValue + Roll_FixtureValue
+      rule: null = 0
+    total_assessed_value:
+      source: gis_parcels
+      rule: land + improvement + other
+    homeowner_exemption:
+      source: gis_parcels
+      field: Roll_HomeOwnersExemp
+      rule: null = 0
+    other_exemption:
+      source: gis_parcels
+      field: Roll_RealEstateExemp + Roll_PersPropExemp + Roll_FixtureExemp
+      rule: null = 0
+    total_taxable_value:
+      source: gis_parcels
+      rule: total assessed - homeowner exemption - other exemption
+
+characteristics:
+  rows: one per Parcel.SubParts entry of each scraped parcel detail; no dedup
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: portal_detail
+      field: SubParts / SubPartNumber
+      rule: first 2 characters as integer, when both are digits
+    building_type:
+      source: portal_detail
+      field: SubParts / DesignType2ndDigit
+    year_built:
+      source: portal_detail
+      field: SubParts / YearBuilt
+      rule: 0 = null
+    effective_year:
+      source: portal_detail
+      field: SubParts / EffectiveYear
+      rule: 0 = null
+    living_area_sqft:
+      source: portal_detail
+      field: SubParts / SqftMain
+      rule: when DesignType1stDigit = Residential; 0 = null
+    building_sqft:
+      source: portal_detail
+      field: SubParts / SqftMain
+      rule: when DesignType1stDigit is not Residential; 0 = null
+    bedrooms:
+      source: portal_detail
+      field: SubParts / NumOfBeds
+      rule: when DesignType1stDigit = Residential; 0 = null
+    bathrooms:
+      source: portal_detail
+      field: SubParts / NumOfBaths
+      rule: when DesignType1stDigit = Residential; 0 = null
+    units:
+      source: portal_detail
+      field: SubParts / NumOfUnits
+      rule: 0 = null
+    grade:
+      source: portal_detail
+      field: SubParts / QualityClass
+
+sales:
+  rows: one per Parcel_OwnershipHistory entry of each scraped parcel, with or without a price; no dedup
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    sale_date:
+      source: portal_ownership
+      field: RecordingDate
+      rule: MM/DD/YYYY; null unless 10 characters
+    sale_price:
+      source: portal_ownership
+      field: DTTSalePrice
+      rule: null when below 100 (no transfer tax paid)
+    document_number:
+      source: portal_ownership
+      field: RecordingDate + DocumentNumber
+      rule: recording year followed by DocumentNumber
+      fallback: DocumentNumber alone when RecordingDate is blank
+    num_parcels:
+      source: portal_ownership
+      field: NumberOfParcels
+      rule: 0 = null
+    deed_type:
+      source: portal_ownership
+      field: DocumentTypeDesc

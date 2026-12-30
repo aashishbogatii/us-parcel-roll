@@ -1,0 +1,134 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  assessor_page: Assessor print view (Megabyte), common1.mptsweb.com/mbap/tulare/asr/AsrPrint/<apn>
+  gis_parcels: Tulare County GIS parcel layer (Public_Parcels), services2.arcgis.com/bYBANhmQGwSSLC0l/ArcGIS/rest/services/Public_Parcels/FeatureServer/0
+  county_yaml: scrapers/CA/tulare/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN in the GIS parcel layer
+  fields:
+    apn:
+      source: gis_parcels
+      field: APN_TXT + SUB
+      rule: dashes removed; 9-digit APN_TXT plus the 3-digit SUB, blank SUB = 000
+    apn_source:
+      source: assessor_page
+      field: Assessor Parcel Number(APN)
+      rule: as shown on the page (dashed)
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: assessor_page
+      field: SitusAddr
+      rule: used when it starts with a house number; "(unincorporated)" removed
+    lat:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84
+    lon:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84
+    lot_sqft:
+      source: assessor_page
+      field: Lot Size(SqFt)
+      fallback: Lot Size(Acres) x 43560
+    land_use:
+      source: assessor_page
+      field: Property Type
+      rule: the layer's use codes are a different list and are not used
+    tax_rate_area:
+      source: assessor_page
+      field: Tax Rate Area(TRA)
+      fallback: gis_parcels TRA
+
+assessments:
+  rows: one per parcel; values empty when the parcel has no Assessor page
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: assessor_page
+      field: Roll Values / Land
+    improvement_assessed_value:
+      source: assessor_page
+      field: Roll Values / Structural Imprv + Growing Imprv.
+    other_assessed_value:
+      source: assessor_page
+      field: Roll Values / Fixtures Real Property + Fixtures Personal Property + Personal Property + Manufactured Homes
+    total_assessed_value:
+      source: assessor_page
+      rule: land + improvement + other
+    homeowner_exemption:
+      source: assessor_page
+      field: Roll Values / Homeowners Exemption(HOX)
+    other_exemption:
+      source: assessor_page
+      field: Roll Values / Other Exemptions
+    total_taxable_value:
+      source: assessor_page
+      field: Roll Values / Net Assessed Value
+
+characteristics:
+  rows: one per Building Description table with data, plus numbered empty tables on parcels with an improvement value; exact repeats dropped
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: assessor_page
+      field: Building Description / Building Seq. Number
+    year_built:
+      source: assessor_page
+      field: Building Description / Year Built
+    living_area_sqft:
+      source: assessor_page
+      field: Building Description / Building Square Footage
+      rule: residential buildings (building type RESID, bedrooms > 0, or a residential parcel Property Type)
+    building_sqft:
+      source: assessor_page
+      field: Building Description / Building Square Footage
+      rule: non-residential buildings
+    bedrooms:
+      source: assessor_page
+      field: Building Description / Bedrooms
+      rule: residential buildings
+    bathrooms:
+      source: assessor_page
+      field: Building Description / Full Baths + Half Baths
+      rule: full + 0.5 x half, residential buildings
+    units:
+      source: assessor_page
+      field: Building Description / Number of units
+    garage_sqft:
+      source: assessor_page
+      field: Building Description / Garage Size
+    fireplaces:
+      source: assessor_page
+      field: Building Description / FirePlaces
+    pool:
+      source: assessor_page
+      field: Building Description / Pools
+      rule: true unless blank, 0, N or NO

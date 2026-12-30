@@ -9,12 +9,3 @@ roll_url: https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/Parcel
 
 scrape:
   concurrency: 4
-
-fields:                          # columns this county provides (python -m parcelroll declare)
-  assessments: [apn, apn_source, county_fips, address, land_assessed_value, improvement_assessed_value, other_assessed_value,
-                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
-  characteristics: [apn, apn_source, county_fips, address, building_number, building_type, year_built, effective_year,
-                    living_area_sqft, building_sqft, bedrooms, bathrooms, units, stories, total_rooms, grade,
-                    garage_sqft, carport_sqft, fireplaces, pool]
-  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use_code, land_use, tax_rate_area]
-  sales: [apn, apn_source, county_fips, address, sale_date, sale_price, document_number, num_parcels, deed_type]

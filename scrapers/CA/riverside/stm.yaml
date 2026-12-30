@@ -1,0 +1,166 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  value_history: Assessor value history API (JSON), ca-riverside-acr.publicaccessnow.com/API/RPA/ValueHistory/Data?pin=<apn>&year=10
+  gis_parcels: Riverside County ArcGIS layers 50 PARCELS_CREST and 30 CONDOMINIUMS_CREST, gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer
+  gis_property_char: Riverside County ArcGIS table 80 CREST_PROPERTY_CHAR, gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer/80
+  county_yaml: scrapers/CA/riverside/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN in layers 50 and 30; per APN the row with a polygon, then with an address, is kept
+  fields:
+    apn:
+      source: gis_parcels
+      field: APN
+    apn_source:
+      source: gis_parcels
+      field: APN
+      rule: same as apn
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: gis_parcels
+      field: STREET_NUMBER, STREET_PREDIRECTION, STREET_NAME, STREET_TYPE, STREET_SUFFIX, UNIT_NUMBER, CITY, ZIP_CODE
+      rule: joined with spaces, CA before ZIP_CODE; STREET_NUMBER 0 dropped; null when STREET_NAME is blank
+    lat:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84
+    lon:
+      source: gis_parcels
+      field: geometry
+      rule: point on surface of the parcel polygon, WGS84
+    lot_sqft:
+      source: gis_parcels
+      field: ACREAGE
+      rule: ACREAGE x 43560, rounded; 0 = null
+    land_use:
+      source: gis_parcels
+      field: CLASS_CODE
+      rule: trimmed; empty = null
+
+assessments:
+  rows: one per parcel; values empty when the APN has no roll-year Annual record with land or structure values
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: value_history
+      field: Assessed / Roll Value / Land
+      rule: amounts of the newest asmtid among records with taxyear = roll year, eventtype Annual, asmttype not Void, and a Land value (else a Structures or Living Improvements value)
+    improvement_assessed_value:
+      source: value_history
+      field: Assessed / Roll Value / Structures + Living Improvements
+      rule: same record as land
+    other_assessed_value:
+      source: value_history
+      field: Assessed / Roll Value / Personal Property + Trade Fixtures
+      rule: same record as land
+    total_assessed_value:
+      source: value_history
+      rule: land + improvement + other
+    homeowner_exemption:
+      source: value_history
+      field: Exemption rows with Homeowner in ValueTypeDescr
+      rule: sum of absolute amounts, same record as land
+    other_exemption:
+      source: value_history
+      field: Exemption rows without Homeowner in ValueTypeDescr
+      rule: sum of absolute amounts, plus max(0, total assessed - homeowner - other exemptions - net taxable) when net taxable is present
+    total_taxable_value:
+      source: value_history
+      field: Taxable / Net Taxable Value
+      rule: same record as land
+
+characteristics:
+  rows: one per CREST_PROPERTY_CHAR row with a PIN; no dedup
+  fields:
+    apn:
+      source: parcels
+      field: apn
+      rule: gis_property_char PIN
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: gis_property_char
+      field: BUILDING_ID
+      rule: 1, 2, 3 per PIN in BUILDING_ID order
+    building_type:
+      source: gis_property_char
+      field: DESIGN_TYPE
+      rule: trimmed; empty = null
+    year_built:
+      source: gis_property_char
+      field: YEAR_BUILT
+      rule: 0 = null
+    living_area_sqft:
+      source: gis_property_char
+      field: LIVING_AREA
+      rule: 0 = null
+    building_sqft:
+      source: gis_property_char
+      field: ACTUAL_AREA
+      rule: when LIVING_AREA is 0 or null; 0 = null
+    bedrooms:
+      source: gis_property_char
+      field: BEDROOM_COUNT
+      rule: 0 = null
+    bathrooms:
+      source: gis_property_char
+      field: BATH_COUNT
+      rule: 0 = null
+    stories:
+      source: gis_property_char
+      field: NUMBER_OF_STORIES
+      rule: 0 = null
+    grade:
+      source: gis_property_char
+      field: QUALITY_CODE
+      rule: trimmed; empty = null
+    heating:
+      source: gis_property_char
+      field: CENTRAL_HEATING
+      rule: Yes = Central heating, No = No central heating, else null
+    cooling:
+      source: gis_property_char
+      field: CENTRAL_COOLING
+      rule: Yes = Central A/C, No = No central A/C, else null
+    roof_type:
+      source: gis_property_char
+      field: ROOF_TYPE
+      rule: trimmed; empty or Unknown = null
+    garage_sqft:
+      source: gis_property_char
+      field: GARAGE_SIZE
+      rule: 0 = null
+    carport_sqft:
+      source: gis_property_char
+      field: CARPORT_SIZE
+      rule: 0 = null
+    fireplaces:
+      source: gis_property_char
+      field: HAS_FIREPLACE
+      rule: Yes = 1, No = 0, else null
+    pool:
+      source: gis_property_char
+      field: HAS_POOL
+      rule: upper-cased; 1, Y, YES = true; 0, N, NO = false; else null

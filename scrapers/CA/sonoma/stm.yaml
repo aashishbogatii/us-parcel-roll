@@ -1,0 +1,200 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  cra_parcels: Clerk-Recorder-Assessor ParcelsPublic layer (Assessor Megabyte data), socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0
+  county_yaml: scrapers/CA/sonoma/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per Asmt in the layer; rows with blank Asmt dropped, first row kept per Asmt
+  fields:
+    apn:
+      source: cra_parcels
+      field: Asmt
+      rule: whitespace trimmed
+    apn_source:
+      source: cra_parcels
+      field: Asmt
+      rule: copy of apn (no separate source form)
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: cra_parcels
+      field: SitusFormatted1 + SitusFormatted2
+      rule: joined with a space; empty when SitusFormatted1 or SitusStreetNo is blank
+    lat:
+      source: cra_parcels
+      field: Lat
+    lon:
+      source: cra_parcels
+      field: Long
+    lot_sqft:
+      source: cra_parcels
+      field: LandSizeSqft
+      fallback: LandSizeAcres x 43560, rounded
+    land_use_code:
+      source: cra_parcels
+      field: UseCode
+    land_use:
+      source: cra_parcels
+      field: UseCodeDescription
+    tax_rate_area:
+      source: cra_parcels
+      field: TaxRateArea
+
+assessments:
+  rows: one per parcel; values empty when Value601RollYear is not the county.yaml year
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: cra_parcels
+      field: Value601Land
+      rule: blank counts as 0
+    improvement_assessed_value:
+      source: cra_parcels
+      field: Value601Structure + Value601Growing
+      rule: blank counts as 0
+    other_assessed_value:
+      source: cra_parcels
+      field: Value601Fixtures + Value601FixturesRP + Value601PPBusiness + Value601PPMobileHome
+      rule: blank counts as 0
+    total_assessed_value:
+      source: cra_parcels
+      rule: land + improvement + other
+    homeowner_exemption:
+      source: cra_parcels
+      field: Value601ExemptionHomeowner
+      rule: blank counts as 0
+    other_exemption:
+      source: cra_parcels
+      field: Value601ExemptionOther
+      rule: blank counts as 0
+    total_taxable_value:
+      source: cra_parcels
+      field: Value601NetValue
+      rule: as published
+
+characteristics:
+  rows: building 1 when BuildingIsPrimary is set; building 2, one summary of all secondary buildings, when BuildingIsSecondary is set
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: cra_parcels
+      rule: 1 primary, 2 secondary summary
+    building_type:
+      source: cra_parcels
+      field: BuildingSecondaryCount
+      rule: primary row "primary"; secondary row "secondary (<BuildingSecondaryCount> buildings)"
+    year_built:
+      source: cra_parcels
+      field: BuildingPrimaryYearBuilt
+      rule: primary row; 0 counts as empty
+    effective_year:
+      source: cra_parcels
+      field: BuildingPrimaryEffectiveYear
+      rule: primary row; 0 counts as empty
+    living_area_sqft:
+      source: cra_parcels
+      field: BuildingPrimarySize
+      rule: primary row of a residential parcel (UseCodeType Residential, or BuildingPrimaryBedRooms > 0 when UseCodeType is blank); 0 counts as empty
+    building_sqft:
+      source: cra_parcels
+      field: BuildingPrimarySize; BuildingSecondarySize
+      rule: primary row of a non-residential parcel from the first, secondary row from the second; 0 counts as empty
+    bedrooms:
+      source: cra_parcels
+      field: BuildingPrimaryBedRooms
+      rule: primary row of a residential parcel
+    bathrooms:
+      source: cra_parcels
+      field: BuildingPrimaryBaths + BuildingPrimaryHalfBaths
+      rule: full + 0.5 x half, primary row of a residential parcel; empty when both are blank or 0
+    units:
+      source: cra_parcels
+      field: BuildingPrimaryUnitCount; BuildingSecondaryUnitCount
+      rule: primary row from the first, secondary row from the second; 0 counts as empty
+    stories:
+      source: cra_parcels
+      field: BuildingPrimaryStories
+      rule: primary row; 0 counts as empty
+    total_rooms:
+      source: cra_parcels
+      field: BuildingPrimaryTotalRooms
+      rule: primary row; 0 counts as empty
+    grade:
+      source: cra_parcels
+      field: BuildingPrimaryQualityClass
+      rule: primary row
+    garage_sqft:
+      source: cra_parcels
+      field: BuildingPrimaryGrgeAttached; BuildingSecondaryGrgeAttached + BuildingSecondaryGrgeDetached
+      rule: primary row from the first, secondary row from the sum; 0 counts as empty
+    carport_sqft:
+      source: cra_parcels
+      field: BuildingPrimaryCarport; BuildingSecondaryCarport
+      rule: primary row from the first, secondary row from the second; 0 counts as empty
+    fireplaces:
+      source: cra_parcels
+      field: BuildingPrimaryFirePlaces
+      rule: primary row, as published
+    pool:
+      source: cra_parcels
+      field: HasPool
+      rule: primary row; true when set, false otherwise
+
+sales:
+  rows: up to two per parcel, current sale and prior sale, each only when its price is > 0
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    sale_date:
+      source: cra_parcels
+      field: SaleRecordingDate; SalePriorRecordingDate
+      rule: epoch milliseconds to date
+    sale_price:
+      source: cra_parcels
+      field: SaleSalesPrice; SalePriorSalesPrice
+    document_number:
+      source: cra_parcels
+      field: SaleDocNum; SalePriorDocNum
+    num_parcels:
+      source: cra_parcels
+      field: SaleMultiParcel; SalePriorMultiParcel
+      rule: 1 when the multi-parcel flag is blank, else empty (count not published)
+    deed_type:
+      source: cra_parcels
+      field: SaleTranserType; SalePriorTransferType
+      rule: upper-cased

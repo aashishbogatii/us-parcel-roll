@@ -1,0 +1,168 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  parcel_centroids: County open data ParcelCentroids.csv (APN list), data.saccounty.gov, placed in inventory/ manually
+  api_values: Assessor parcel viewer API, current year values, assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels/<apn>/assessmentvaluescurrentyear
+  api_parcel: Assessor parcel viewer API, parcel info, assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels/public/<apn>
+  api_zones: Assessor parcel viewer API, zoning, assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels/<apn>/zones
+  api_chars: Assessor parcel viewer API, building characteristics, assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels/<apn>/buildingcharacteristics
+  county_yaml: scrapers/CA/sacramento/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per distinct ParcelCentroids.csv APN whose values response has a ParcelNumber
+  fields:
+    apn:
+      source: parcel_centroids
+      field: PSD APN
+      rule: as written in the file
+    apn_source:
+      source: parcel_centroids
+      field: PSD APN
+      rule: copy of apn (no separate source form)
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: api_parcel
+      field: SitusAddress1 + SitusAddress2
+      rule: street, city joined with ", "; empty when SitusAddress1 is blank
+    lat:
+      source: api_parcel
+      field: Geometry / centroid / Y
+    lon:
+      source: api_parcel
+      field: Geometry / centroid / X
+    lot_sqft:
+      source: api_parcel
+      field: LotSize
+      rule: commas removed; 0 counts as empty
+    land_use_code:
+      source: api_parcel
+      field: LandUseCode
+    zoning:
+      source: api_zones
+      field: ZoningCode
+      rule: distinct codes in response order, joined with "; "
+    tax_rate_area:
+      source: api_parcel
+      field: TaxRateAreaCode
+    neighborhood:
+      source: api_parcel
+      field: NeighborhoodCode
+
+assessments:
+  rows: one per parcel whose values RollYear equals the county.yaml year
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: api_values
+      field: Land
+    improvement_assessed_value:
+      source: api_values
+      field: Structure
+    other_assessed_value:
+      source: api_values
+      field: PersonalProperty + Fixtures
+      rule: blank counts as 0
+    total_assessed_value:
+      source: api_values
+      rule: Land + Structure + other; blank counts as 0
+    homeowner_exemption:
+      source: api_values
+      field: HomeOwnerExemption
+      rule: blank counts as 0
+    other_exemption:
+      source: api_values
+      field: OtherExemption
+      rule: blank counts as 0
+    total_taxable_value:
+      source: api_values
+      rule: total - homeowner exemption - other exemption
+
+characteristics:
+  rows: one per resChars BuildingCharacteristics entry, plus one Commercial row (building 1) when commChars is present
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / HOME_INSTANCE
+      rule: integer; Commercial row 1
+    building_type:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / TYPE_OF_HOME
+      rule: Commercial row "Commercial"
+    year_built:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / YEAR_BUILT; commChars / YEAR_BUILT_COMM
+      rule: home rows from the first, Commercial row from the second; integer, 0 counts as empty
+    effective_year:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / EFFECTIVE_YEAR_BUILT; commChars / EFFECTIVE_YEAR_COMM
+      rule: home rows from the first, Commercial row from the second; integer, 0 counts as empty
+    living_area_sqft:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / TOTAL_LIVING_SQ_FT
+      rule: home rows; 0 counts as empty
+    building_sqft:
+      source: api_chars
+      field: commChars / BUILDING_SF
+      rule: Commercial row; 0 counts as empty
+    bedrooms:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / BEDROOM_COUNT
+      rule: home rows; 0 counts as empty
+    bathrooms:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / TOTAL_BATH_COUNT
+      rule: home rows, as published; 0 counts as empty
+    stories:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / FLOOR_LEVEL; commChars / NUMBER_OF_STORIES_COMM
+      rule: home rows from the first (numeric values only; codes such as CG, FB empty), Commercial row from the second
+    grade:
+      source: api_chars
+      field: commChars / QUALITY_CLASS
+      rule: Commercial row
+    garage_spaces:
+      source: api_chars
+      field: resChars / PARKING_SPACES
+      rule: parcel-level; first home row only; 0 counts as empty
+    garage_sqft:
+      source: api_chars
+      field: resChars / GARAGE_AREA
+      rule: parcel-level; first home row only; 0 counts as empty
+    carport_sqft:
+      source: api_chars
+      field: resChars / CARPORT_AREA
+      rule: parcel-level; first home row only; 0 counts as empty
+    finished_basement_sqft:
+      source: api_chars
+      field: resChars / BuildingCharacteristics / FINISHED_BASEMENT_AREA
+      rule: home rows; 0 counts as empty
+    pool:
+      source: api_chars
+      field: resChars / POOL_YN
+      rule: true when "1"; parcel-level, first home row only
