@@ -1,13 +1,13 @@
 """python -m parcelroll <parcels|scrape|parse|all|profile|declare> ST/county [--year Y] [--limit N]
 
-all = parcels (if the county has a parcels.py), scrape, parse. profile = fields.parquet only;
+all = parcels (if the county has a parcels.py), scrape, parse. profile = fields.parquet and manifest.json only;
 declare = print a fields: block for county.yaml from the current curated files."""
 
 import argparse
 
 import duckdb
 
-from parcelroll import profile
+from parcelroll import manifest, profile
 from parcelroll.config import get_county, load_env
 
 
@@ -22,8 +22,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     county = get_county(args.county, args.year)
-    if args.command in ("profile", "declare"):
-        return getattr(profile, "run" if args.command == "profile" else "declare")(county)
+    if args.command == "declare":
+        return profile.declare(county)
+    if args.command == "profile":
+        return check(county)
     print(f"== {args.command} {county.id} year={county.year}")
     steps = ["parcels", "scrape", "parse"] if args.command == "all" else [args.command]
     folder = county.root / "scrapers" / county.state / county.county
@@ -44,7 +46,12 @@ def parse(county):
     county.module("parser").run(county)
     if county.curated("parcels").exists():    # the only curated file with lat / lon
         sort_by_location(county.curated("parcels"))
-    profile.run(county)
+    check(county)
+
+
+def check(county):
+    """fields.parquet and manifest.json for the county's curated files."""
+    return manifest.run(county, profile.run(county))
 
 
 def sort_by_location(path):

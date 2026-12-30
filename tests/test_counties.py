@@ -688,5 +688,30 @@ def test_fields_profile(capsys):
     assert rows["heating"]["status"] == "not_provided" and rows["heating"]["filled"] == 0    # blank text counts as empty
     out = capsys.readouterr().out
     assert "characteristics.bedrooms is missing" in out and "characteristics.building_sqft is unexpected" in out
-    profile.run(c)
+    profile.run(replace(c, cfg={k: v for k, v in c.cfg.items() if k != "fields"}))
     assert {r["status"] for r in read(c.curated("fields"))} == {"undeclared"}
+
+
+def test_scrape_record_and_manifest(capsys):
+    """scrape.json counts the parcel list in raw.db; manifest.json is ready only when complete and fields check out."""
+    import json as js
+    from dataclasses import replace
+    from parcelroll import manifest, profile, schema
+    from parcelroll.scrape import record
+    c = get_county("CA/sonoma")
+    c = replace(c, cfg={**c.cfg, "fields": {"parcels": ["apn", "county_fips"]}})
+    db = sqlite3.connect(c.raw_dir / "raw.db")
+    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
+    db.executemany("INSERT INTO raw VALUES (?, ?, NULL, '')", [("1", "ok"), ("2", "no_data"), ("3", "error"), ("9", "ok")])
+    db.commit()
+    db.close()
+    r = record(c, ["1", "2", "3", "4"])    # 3 failed, 4 never fetched, 9 not in the list
+    assert (r["expected"], r["fetched"], r["not_fetched"], r["complete_pct"]) == (4, 2, 2, 50.0)
+    assert r["statuses"] == {"error": 1, "no_data": 1, "ok": 1}
+    schema.write(pa.Table.from_pylist([{"apn": "1", "county_fips": "06097"}], schema.PARCELS), schema.PARCELS, c.curated("parcels"))
+    m = manifest.run(c, profile.run(c))
+    assert not m["ready"] and m["problems"] == ["scrape 50.0% complete (2 of 4 parcels not fetched; need 99.0%)"]
+    assert m["files"] == {"parcels": 1} and m["fields"] == {"not_provided": 9, "ok": 2} and "commit" in m["code"]
+    assert js.loads((c.folder("curated") / "manifest.json").read_text())["ready"] is False
+    record(c, ["1", "2"])
+    assert manifest.run(c, profile.run(c))["ready"] and "READY" in capsys.readouterr().out

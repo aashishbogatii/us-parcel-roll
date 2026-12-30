@@ -1,5 +1,6 @@
 """Per-parcel scraping loop used by the county scrapers: rate limit, pause on blocks, raw.db, retries."""
 
+import json
 import sqlite3
 import threading
 import time
@@ -145,3 +146,21 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         run(errors)
     left = db.execute("SELECT count(*) FROM raw WHERE status = 'error'").fetchone()[0]
     print(f"  WARNING: {left:,} parcels not fetched (run scrape again to retry)" if left else "  done")
+    db.close()
+    record(county, apns, stopped=stop.is_set())
+
+
+def record(county, apns, stopped=False):
+    """raw/.../scrape.json: how many of the parcel list raw.db holds, by status (read by the build manifest)."""
+    db = sqlite3.connect(county.raw_dir / "raw.db")
+    db.execute("CREATE TEMP TABLE wanted (apn TEXT PRIMARY KEY)")
+    db.executemany("INSERT OR IGNORE INTO wanted VALUES (?)", ((a,) for a in apns))
+    statuses = dict(db.execute("SELECT status, count(*) FROM raw JOIN wanted USING (apn) GROUP BY status ORDER BY status"))
+    expected = db.execute("SELECT count(*) FROM wanted").fetchone()[0]
+    db.close()
+    fetched = sum(n for s, n in statuses.items() if s != "error")
+    out = {"finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "expected": expected,
+           "fetched": fetched, "not_fetched": expected - fetched, "statuses": statuses,
+           "complete_pct": round(100 * fetched / expected, 2) if expected else 100.0, "stopped": stopped}
+    (county.raw_dir / "scrape.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    return out

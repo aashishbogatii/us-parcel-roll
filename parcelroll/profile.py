@@ -50,6 +50,7 @@ def run(county):
     if not fields:
         print(f"  no fields: in county.yaml; run: python -m parcelroll declare {county.id}")
     schema.write(pa.Table.from_pylist(rows, schema.FIELDS), schema.FIELDS, county.curated("fields"))
+    return rows
 
 
 def declare(county):
