@@ -669,3 +669,24 @@ def test_san_bernardino_parser():
     assert (o["building_number"], o["building_sqft"], o["units"], o["stories"], o["living_area_sqft"]) == (101, 5400, 6, 2, None)
     assert (h["total_rooms"], h["carport_spaces"], h["carport_sqft"], o["total_rooms"]) == (7, 1, 200, None)
     assert not c.curated("sales").exists()
+
+
+def test_fields_profile(capsys):
+    """fields.parquet: observed counts against the declared list; declare prints the list from filled columns."""
+    from dataclasses import replace
+    from parcelroll import profile, schema
+    c = get_county("CA/sonoma")
+    schema.write(pa.Table.from_pylist([{"apn": "1", "county_fips": "06097", "living_area_sqft": 1200.0, "heating": " "},
+                                       {"apn": "2", "county_fips": "06097", "building_sqft": 900.0}], schema.CHARACTERISTICS),
+                 schema.CHARACTERISTICS, c.curated("characteristics"))
+    profile.declare(c)
+    assert "  characteristics: [apn, county_fips, living_area_sqft, building_sqft]" in capsys.readouterr().out
+    profile.run(replace(c, cfg={**c.cfg, "fields": {"characteristics": ["apn", "county_fips", "living_area_sqft", "bedrooms"]}}))
+    rows = {r["field"]: r for r in read(c.curated("fields"))}
+    assert (rows["living_area_sqft"]["filled"], rows["living_area_sqft"]["filled_pct"], rows["living_area_sqft"]["status"]) == (1, 50.0, "ok")
+    assert rows["bedrooms"]["status"] == "missing" and rows["building_sqft"]["status"] == "unexpected"
+    assert rows["heating"]["status"] == "not_provided" and rows["heating"]["filled"] == 0    # blank text counts as empty
+    out = capsys.readouterr().out
+    assert "characteristics.bedrooms is missing" in out and "characteristics.building_sqft is unexpected" in out
+    profile.run(c)
+    assert {r["status"] for r in read(c.curated("fields"))} == {"undeclared"}

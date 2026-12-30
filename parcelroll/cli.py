@@ -1,11 +1,13 @@
-"""python -m parcelroll <parcels|scrape|parse|all> ST/county [--year Y] [--limit N]
+"""python -m parcelroll <parcels|scrape|parse|all|profile|declare> ST/county [--year Y] [--limit N]
 
-all = parcels (if the county has a parcels.py), scrape, parse."""
+all = parcels (if the county has a parcels.py), scrape, parse. profile = fields.parquet only;
+declare = print a fields: block for county.yaml from the current curated files."""
 
 import argparse
 
 import duckdb
 
+from parcelroll import profile
 from parcelroll.config import get_county, load_env
 
 
@@ -13,13 +15,15 @@ def main(argv=None):
     load_env()
     ap = argparse.ArgumentParser(prog="parcelroll", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["parcels", "scrape", "parse", "all"])
+    ap.add_argument("command", choices=["parcels", "scrape", "parse", "all", "profile", "declare"])
     ap.add_argument("county", help="e.g. CA/orange")
     ap.add_argument("--year", type=int, help="roll year (default: county.yaml)")
     ap.add_argument("--limit", type=int, help="scrape only this many (for a quick test)")
     args = ap.parse_args(argv)
 
     county = get_county(args.county, args.year)
+    if args.command in ("profile", "declare"):
+        return getattr(profile, "run" if args.command == "profile" else "declare")(county)
     print(f"== {args.command} {county.id} year={county.year}")
     steps = ["parcels", "scrape", "parse"] if args.command == "all" else [args.command]
     folder = county.root / "scrapers" / county.state / county.county
@@ -40,6 +44,7 @@ def parse(county):
     county.module("parser").run(county)
     if county.curated("parcels").exists():    # the only curated file with lat / lon
         sort_by_location(county.curated("parcels"))
+    profile.run(county)
 
 
 def sort_by_location(path):

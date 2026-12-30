@@ -8,6 +8,7 @@ curated/<state>/<county>/<year>/
     assessments_<stage>.parquet      counties with stages instead (Cook: mailed, certified, final)
     characteristics.parquet          one row per building
     sales.parquet                    one row per parcel and sale
+    fields.parquet                   how full each column is, against the county's declared fields
 """
 
 import pyarrow as pa
@@ -54,6 +55,13 @@ SALES = pa.schema([
     ("document_number", S),     # recorded deed number: the same on every parcel of one deal
     ("num_parcels", I),         # parcels in the deal (1 = single-parcel sale)
     ("deed_type", S),
+])
+
+
+FIELDS = pa.schema([    # fields.parquet: one row per curated file and column (parcelroll/profile.py)
+    ("file", S), ("field", S), ("rows", I), ("filled", I), ("filled_pct", F),
+    ("declared", B),        # listed under fields: in county.yaml (empty when the county has no list yet)
+    ("status", S),          # ok / missing (declared, empty) / not_provided / unexpected (filled, not declared) / undeclared
 ])
 
 
