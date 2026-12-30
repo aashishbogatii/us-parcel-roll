@@ -48,7 +48,7 @@ def run(county):
         SELECT "PARCEL-NBR" AS apn, '{fips}' AS county_fips, {num('SFRS-SEQ')}::INT AS building_number,
                concat_ws(' ', 'residential', nullif(trim("SFRS-CONST-TYPE"), '')) AS building_type,
                {pos('SFRS-CONST-YEAR')}::INT AS year_built, {pos('SFRS-EFF-YEAR')}::INT AS effective_year,
-               {pos('SFRS-SIZE')} AS living_sqft, NULL::DOUBLE AS building_sqft,
+               {pos('SFRS-SIZE')} AS living_area_sqft, NULL::DOUBLE AS building_sqft,
                {pos('SFRS-NBR-BDRM')} AS bedrooms, {pos('SFRS-NBR-BATH')} AS bathrooms, NULL::INT AS units,
                1 + ({num('SFRS-FLR2-SIZE')} > 0)::INT + ({num('SFRS-FLR3-SIZE')} > 0)::INT AS stories,
                nullif(trim("SFRS-QUALITY"), '0') AS grade, {pos('SFRS-GARG-STALL')} AS garage_spaces,

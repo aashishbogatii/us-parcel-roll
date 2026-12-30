@@ -143,7 +143,7 @@ def run(county):
     schema.write(arrow(con, f"""
         SELECT pin AS apn, '{fips}' AS county_fips, {whole('card')} AS building_number,
                char_type_resd AS building_type, {whole('char_yrblt')} AS year_built,
-               TRY_CAST(char_bldg_sf AS DOUBLE) AS living_sqft, TRY_CAST(char_beds AS DOUBLE) AS bedrooms,
+               TRY_CAST(char_bldg_sf AS DOUBLE) AS living_area_sqft, TRY_CAST(char_beds AS DOUBLE) AS bedrooms,
                TRY_CAST(char_fbath AS DOUBLE) + 0.5 * coalesce(TRY_CAST(char_hbath AS DOUBLE), 0) AS bathrooms,
                {case('char_apts', UNITS)} AS units, {case('char_type_resd', STORIES)} AS stories,
                char_cnst_qlty AS grade, char_repair_cnd AS condition,
@@ -153,7 +153,7 @@ def run(county):
         UNION ALL BY NAME
         SELECT pin AS apn, '{fips}' AS county_fips, {whole('card')} AS building_number,
                'Condominium unit' AS building_type, {whole('char_yrblt')} AS year_built,
-               TRY_CAST(char_unit_sf AS DOUBLE) AS living_sqft, TRY_CAST(char_bedrooms AS DOUBLE) AS bedrooms,
+               TRY_CAST(char_unit_sf AS DOUBLE) AS living_area_sqft, TRY_CAST(char_bedrooms AS DOUBLE) AS bedrooms,
                TRY_CAST(char_full_baths AS DOUBLE) + 0.5 * coalesce(TRY_CAST(char_half_baths AS DOUBLE), 0) AS bathrooms,
                1 AS units
         FROM {raw("condos")}

@@ -36,7 +36,7 @@ CHARACTERISTICS = pa.schema([
     ("apn", S), ("county_fips", S),
     ("building_number", I), ("building_type", S),
     ("year_built", I), ("effective_year", I),
-    ("living_sqft", F),                                       # finished living area (homes)
+    ("living_area_sqft", F),                                  # finished living area (homes)
     ("building_sqft", F),                                     # whole building, gross (commercial, apartments)
     ("bedrooms", F), ("bathrooms", F),                        # bathrooms: full + 0.5 per half bath
     ("units", I), ("stories", F),

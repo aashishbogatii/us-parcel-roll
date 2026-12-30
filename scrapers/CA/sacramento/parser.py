@@ -61,7 +61,7 @@ def buildings(apn, fips, chars):
             rows.append({"apn": apn, "county_fips": fips, "building_number": whole(b.get("HOME_INSTANCE")),
                          "building_type": text(b.get("TYPE_OF_HOME")), "year_built": whole(b.get("YEAR_BUILT")),
                          "effective_year": whole(b.get("EFFECTIVE_YEAR_BUILT")),
-                         "living_sqft": number(b.get("TOTAL_LIVING_SQ_FT")), "bedrooms": number(b.get("BEDROOM_COUNT")),
+                         "living_area_sqft": number(b.get("TOTAL_LIVING_SQ_FT")), "bedrooms": number(b.get("BEDROOM_COUNT")),
                          "bathrooms": number(b.get("TOTAL_BATH_COUNT")),
                          "finished_basement_sqft": number(b.get("FINISHED_BASEMENT_AREA")), **(lot if i == 0 else {})})
     if comm:

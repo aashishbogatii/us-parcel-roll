@@ -178,7 +178,7 @@ def buildings(apn, fips, page):
         whole = lambda k: int(number(b.get(k))) if number(b.get(k)) else None
         rows.append({"apn": apn, "county_fips": fips, "building_number": whole("Building Seq. Number"),
                      "building_type": b.get("Building Type") or None, "year_built": whole("Year Built"),
-                     "living_sqft": sqft if home else None, "building_sqft": None if home else sqft,
+                     "living_area_sqft": sqft if home else None, "building_sqft": None if home else sqft,
                      "bedrooms": number(b.get("Bedrooms")) if home else None,
                      "bathrooms": (full or 0) + 0.5 * (half or 0) if home and (full or half) else None,
                      "units": whole("Number of units"), "garage_sqft": number(b.get("Garage Size")) or None,

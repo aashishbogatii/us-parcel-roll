@@ -30,11 +30,11 @@ def run(county):
     rows = con.sql(f"""
         SELECT PIN AS apn, row_number() OVER (PARTITION BY PIN ORDER BY BUILDING_ID) AS building_number,
                nullif(trim(DESIGN_TYPE), '') AS building_type, nullif(YEAR_BUILT, 0) AS year_built,
-               nullif(NUMBER_OF_STORIES, 0) AS stories, nullif(LIVING_AREA, 0) AS living_sqft,
+               nullif(NUMBER_OF_STORIES, 0) AS stories, nullif(LIVING_AREA, 0) AS living_area_sqft,
                nullif(BEDROOM_COUNT, 0) AS bedrooms, nullif(BATH_COUNT, 0) AS bathrooms,
                nullif(trim(QUALITY_CODE), '') AS grade, nullif(GARAGE_SIZE, 0) AS garage_sqft, upper(trim(HAS_POOL)) AS pool
         FROM {inv('property_char')} WHERE PIN IS NOT NULL ORDER BY apn, building_number""").fetchall()
-    cols = ["apn", "building_number", "building_type", "year_built", "stories", "living_sqft", "bedrooms", "bathrooms",
+    cols = ["apn", "building_number", "building_type", "year_built", "stories", "living_area_sqft", "bedrooms", "bathrooms",
             "grade", "garage_sqft", "pool"]
     chars = [dict(zip(cols, r)) | {"county_fips": fips} for r in rows]
     for c in chars:

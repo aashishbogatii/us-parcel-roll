@@ -58,7 +58,7 @@ def run(county):
             out["characteristics"].append({
                 "apn": apn, "county_fips": fips, "building_number": 1,
                 "effective_year": year(eff, cutoff) if (str(eff or "").strip() != "00" or living) else None,
-                "living_sqft": living, "bedrooms": number(beds),
+                "living_area_sqft": living, "bedrooms": number(beds),
                 "bathrooms": number(baths) / 10 if number(baths) else None,    # '025' = 2.5
                 "units": int(units) if units else None, "grade": (quality or "").strip() or None,
                 "garage_spaces": number(garage), "pool": {"Y": True, "N": False}.get((pool or "").strip())})

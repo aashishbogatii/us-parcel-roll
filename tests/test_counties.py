@@ -66,8 +66,8 @@ def test_los_angeles_parser():
     p = read(c.curated("parcels"))[0]
     assert (p["address"], p["lat"], p["lot_sqft"], p["zoning"], p["land_use"]) == ("1 MAIN ST", 34.0, 8960, "LARE9", "Single Family Residence")
     home, office = read(c.curated("characteristics"))
-    assert (home["building_number"], home["living_sqft"], home["building_sqft"], home["bedrooms"], home["year_built"]) == (1, 1520, None, 3, 1972)
-    assert (office["building_number"], office["living_sqft"], office["building_sqft"], office["bedrooms"], office["units"]) == (2, None, 900, None, None)
+    assert (home["building_number"], home["living_area_sqft"], home["building_sqft"], home["bedrooms"], home["year_built"]) == (1, 1520, None, 3, 1972)
+    assert (office["building_number"], office["living_area_sqft"], office["building_sqft"], office["bedrooms"], office["units"]) == (2, None, 900, None, None)
     assert home["grade"] == "D75D" and office["building_type"] == "Office Building"
     sold = read(c.curated("sales"))
     assert str(sold[0]["sale_date"]) == "1998-05-18" and sold[0]["sale_price"] == 232002 and sold[0]["document_number"] == "19980828662"
@@ -186,8 +186,8 @@ def test_sacramento_parcels_and_parser():
     assert (p["zoning"], p["land_use_code"], p["tax_rate_area"], p["neighborhood"], p["lot_sqft"]) == ("RD-5", "A1A00A", "59022", "H9250", 6098)
     chars = {r["apn"]: r for r in read(c.curated("characteristics"))}
     h, b = chars["22506210020000"], chars["00703520130001"]
-    assert (h["living_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["pool"]) == (1102, 1.5, 1960, 273, False)
-    assert (b["building_sqft"], b["stories"], b["grade"], b["living_sqft"]) == (1095507, 7, "GoodA", None)
+    assert (h["living_area_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["pool"]) == (1102, 1.5, 1960, 273, False)
+    assert (b["building_sqft"], b["stories"], b["grade"], b["living_area_sqft"]) == (1095507, 7, "GoodA", None)
     assert not c.curated("sales").exists()    # deeds have no price
 
 
@@ -251,7 +251,7 @@ def test_san_diego_parser():
     assert round(p["lat"], 3) == 32.770 and round(p["lon"], 3) == -116.937    # from State Plane feet
     assert (p["lot_sqft"], p["land_use_code"], p["zoning"], p["tax_rate_area"]) == (8500, "110", "10", "11001")
     h = read(c.curated("characteristics"))
-    assert len(h) == 1 and (h[0]["effective_year"], h[0]["living_sqft"], h[0]["bedrooms"], h[0]["bathrooms"]) == (2003, 1868, 4, 2.5)
+    assert len(h) == 1 and (h[0]["effective_year"], h[0]["living_area_sqft"], h[0]["bedrooms"], h[0]["bathrooms"]) == (2003, 1868, 4, 2.5)
     assert (h[0]["garage_spaces"], h[0]["pool"], h[0]["grade"], h[0]["year_built"]) == (2, True, "D070", None)
     assert not c.curated("sales").exists()    # deeds have no price
     out = {r["apn"]: r for r in read(c.curated("assessments"))}
@@ -308,7 +308,7 @@ def test_riverside_parser():
     assert -117.2 < p["320233005"]["lon"] < -117.1 and 33.8 < p["320233005"]["lat"] < 33.9
     assert p["320233005"]["land_use"] == "Single Family Dwelling" and p["320233005"]["lot_sqft"] == 10019
     h = read(c.curated("characteristics"))[0]
-    assert (h["year_built"], h["living_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1975, 1515, 4, 2, 483, True, "6.0")
+    assert (h["year_built"], h["living_area_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1975, 1515, 4, 2, 483, True, "6.0")
     out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, b = out["320233005"], out["673131025"]
     assert a["land_assessed_value"] == 65512 and a["improvement_assessed_value"] == 110111 and a["total_assessed_value"] == 175623
@@ -357,7 +357,7 @@ def test_placer_parser():
     assert p["045600024000"]["address"] == "1 TEST ST ROSEVILLE CA 95678" and p["017410073000"]["lat"] == 38.8
     assert (p["045600024000"]["lot_sqft"], p["045600024000"]["land_use"], p["045600024000"]["tax_rate_area"]) == (21883, "SINGLE FAM RES", "001054")
     h = read(c.curated("characteristics"))[0]
-    assert (h["living_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["fireplaces"], h["pool"]) == (984, 2.5, 1972, 400, 1, False)
+    assert (h["living_area_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["fireplaces"], h["pool"]) == (984, 2.5, 1972, 400, 1, False)
     assert not c.curated("sales").exists()    # deeds have no price
 
 
@@ -515,13 +515,13 @@ def test_cook_parser():
     chars = {r["apn"]: r for r in read(c.curated("characteristics"))}
     assert set(chars) == {"A", "B", "D"}    # parking space left out
     b = chars["B"]    # commercial building: newest worksheet
-    assert (b["building_sqft"], b["living_sqft"], b["year_built"], b["grade"]) == (27346, None, 2014, "A")
+    assert (b["building_sqft"], b["living_area_sqft"], b["year_built"], b["grade"]) == (27346, None, 2014, "A")
     assert b["building_type"] == "Retail-Big Box Retail" and chars["A"]["building_sqft"] is None
     assert not c.curated("commercial_valuations").exists()
     assert chars["A"]["bathrooms"] == 1.5 and chars["A"]["stories"] == 1 and chars["A"]["garage_spaces"] == 2
     assert chars["A"]["units"] == 1 and chars["A"]["basement_type"] == "Full" and chars["A"]["building_number"] == 1
     assert chars["A"]["fireplaces"] == 1 and chars["D"]["fireplaces"] is None
-    assert chars["D"]["living_sqft"] == 900 and chars["D"]["bathrooms"] == 2
+    assert chars["D"]["living_area_sqft"] == 900 and chars["D"]["bathrooms"] == 2
     sales = read(c.curated("sales"))
     assert len(sales) == 2 and str(sales[0]["sale_date"]) == "2025-04-28" and sales[0]["num_parcels"] == 2
     assert sales[0]["document_number"] == "2512110008" and sales[0]["deed_type"] == "Trustee"
@@ -610,7 +610,7 @@ def test_sonoma_parser():
     m = a["001011004000"]
     assert m["other_assessed_value"] == 8530 and m["total_assessed_value"] == 2864027 == m["total_taxable_value"]
     assert a["002011001000"]["total_taxable_value"] is None                                # 2025 roll: not used
-    assert b[0]["building_sqft"] == 4705 and b[0]["living_sqft"] is None and b[0]["units"] == 16 and b[0]["grade"] == "MC050B"
+    assert b[0]["building_sqft"] == 4705 and b[0]["living_area_sqft"] is None and b[0]["units"] == 16 and b[0]["grade"] == "MC050B"
     assert b[1]["apn"] == "002011001000" and b[1]["building_type"] == "secondary (2 buildings)" and b[1]["building_sqft"] == 1034
     assert [(x["sale_date"].isoformat(), x["sale_price"]) for x in s] == [("2023-05-01", 2700000), ("1999-12-15", 350000)]
 
@@ -648,6 +648,6 @@ def test_san_bernardino_parser():
     assert a["0108301020000"]["total_taxable_value"] == 261232 and a["0108301040000"]["homeowner_exemption"] == 7000
     assert a["0108301040000"]["total_taxable_value"] == 190497
     h, o = b["0108301020000"], b["0108301040000"]
-    assert (h["living_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1150, 4, 2, 441, True, "50")
-    assert (o["building_number"], o["building_sqft"], o["units"], o["stories"], o["living_sqft"]) == (101, 5400, 6, 2, None)
+    assert (h["living_area_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1150, 4, 2, 441, True, "50")
+    assert (o["building_number"], o["building_sqft"], o["units"], o["stories"], o["living_area_sqft"]) == (101, 5400, 6, 2, None)
     assert not c.curated("sales").exists()

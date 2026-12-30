@@ -47,7 +47,7 @@ def buildings(apn, fips, parcel):
             "building_number": int(sub[:2]) if sub[:2].isdigit() else None,
             "building_type": text(sp.get("DesignType2ndDigit")),
             "year_built": whole(sp.get("YearBuilt")), "effective_year": whole(sp.get("EffectiveYear")),
-            "living_sqft": sqft if home else None, "building_sqft": None if home else sqft,
+            "living_area_sqft": sqft if home else None, "building_sqft": None if home else sqft,
             "bedrooms": number(sp.get("NumOfBeds")) if home else None,
             "bathrooms": number(sp.get("NumOfBaths")) if home else None,
             "units": whole(sp.get("NumOfUnits")), "grade": text(sp.get("QualityClass")),

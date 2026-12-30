@@ -72,7 +72,7 @@ def buildings(apn, fips, r):
         rows.append({"apn": apn, "county_fips": fips, "building_number": 1, "building_type": "primary",
                      "year_built": r["BuildingPrimaryYearBuilt"] or None,
                      "effective_year": r["BuildingPrimaryEffectiveYear"] or None,
-                     "living_sqft": size if home else None, "building_sqft": None if home else size,
+                     "living_area_sqft": size if home else None, "building_sqft": None if home else size,
                      "bedrooms": r["BuildingPrimaryBedRooms"] if home else None,
                      "bathrooms": (full or 0) + 0.5 * (half or 0) if home and (full or half) else None,
                      "units": r["BuildingPrimaryUnitCount"] or None, "stories": r["BuildingPrimaryStories"] or None,
