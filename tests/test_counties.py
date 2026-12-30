@@ -466,7 +466,7 @@ def test_cook_parser():
         {**av, "pin": "C", "class": "EX", "mailed_land": 0, "mailed_bldg": 0, "mailed_tot": 0, "mailed_hie": 0},
     ]), c.raw_dir / "assessed_values.parquet")
     pq.write_table(s([{"pin": p, "class": k, "lat": 41.9, "lon": -87.7, "tax_code": "16001", "nbhd_code": "16100"}
-                      for p, k in (("A", "203"), ("B", "663"), ("C", "EX"))]), c.raw_dir / "parcel_universe.parquet")
+                      for p, k in (("A", "203"), ("B", "663"), ("C", "EX"), ("D", "299"))]), c.raw_dir / "parcel_universe.parquet")
     pq.write_table(s([{"pin": "A", "prop_address_full": "101 S HI-LUSI AVE", "prop_address_city_name": "MOUNT PROSPECT",
                        "prop_address_zipcode_1": "60056"}]), c.raw_dir / "addresses.parquet")
     pq.write_table(s([{"pin": "A", "card": "1.0", "char_type_resd": "1 Story", "char_yrblt": "1955", "char_bldg_sf": "1200",
@@ -481,7 +481,11 @@ def test_cook_parser():
                        "char_full_baths": None, "char_half_baths": None, "is_parking_space": "true", "is_common_area": "false"}]),
                    c.raw_dir / "condos.parquet")
     pq.write_table(s([{"pin": p, "sale_date": "2025-04-28T00:00:00.000", "sale_price": "1800000", "doc_no": "2512110008",
-                       "num_parcels_sale": "2.0", "deed_type": "Trustee", "mydec_deed_type": None} for p in ("A", "B")]),
+                       "num_parcels_sale": "2.0", "deed_type": "Trustee", "mydec_deed_type": None} for p in ("A", "B")]
+                    + [{"pin": "A", "sale_date": "2020-01-02T00:00:00.000", "sale_price": None, "doc_no": "2000200001",     # no price
+                        "num_parcels_sale": "1.0", "deed_type": "Quit Claim", "mydec_deed_type": None},
+                       {"pin": "Z", "sale_date": "2001-05-01T00:00:00.000", "sale_price": "90000", "doc_no": "0100500001",    # retired PIN
+                        "num_parcels_sale": "1.0", "deed_type": "Warranty", "mydec_deed_type": None}]),
                    c.raw_dir / "sales.parquet")
     columns = [col for col, _ in c.module("parser").COMMERCIAL_COLUMNS.values()]
     work = {**dict.fromkeys(columns), "pins": "B", "township": "Elk Grove", "bldgsf": "27346.0", "landsf": "48144.0", "investmentrating": "a",
@@ -609,7 +613,8 @@ def test_sonoma_parser():
     rows = [motel, {**motel, "SitusFormatted1": "dup"},                                    # extra polygon of the same parcel
             {**dict.fromkeys(cols), "Asmt": "002011001000", "Value601RollYear": 2025, "SitusFormatted2": "CLOVERDALE CA",
              "BuildingIsPrimary": 0, "BuildingIsSecondary": 1, "BuildingSecondaryCount": 2, "BuildingSecondarySize": 1034,
-             "BuildingSecondaryCarport": 240},
+             "BuildingSecondaryCarport": 240, "SaleRecordingDate": 1682924400000, "SaleDocNum": "2023R000001",    # no price
+             "SaleSalesPrice": 0, "SaleTranserType": "XX"},
             {**dict.fromkeys(cols), "Asmt": None}]                                          # road
     pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
     c.module("parser").run(c)
@@ -711,3 +716,16 @@ def test_scrape_record_and_manifest(capsys):
     assert js.loads((c.folder("curated") / "manifest.json").read_text())["ready"] is False
     record(c, ["1", "2"])
     assert manifest.run(c, profile.run(c))["ready"] and "READY" in capsys.readouterr().out
+
+
+def test_megabyte_unique_buildings():
+    """Empty and repeated building tables are dropped; colliding sequence numbers follow page order."""
+    from scrapers.CA.megabyte import unique_buildings
+    row = lambda n, **kw: {"apn": "1", "county_fips": "06061", "building_number": n, "building_type": None, "year_built": None,
+                           "living_area_sqft": None, "building_sqft": None, "bedrooms": None, "bathrooms": None, "units": None,
+                           "garage_sqft": None, "fireplaces": None, "pool": None, **kw}
+    home, empty = row(1, year_built=1936, living_area_sqft=1856.0), row(None)
+    assert unique_buildings([home, empty, dict(home)]) == [home]
+    out = unique_buildings([row(1, year_built=1900), row(1, year_built=1940), row(2, year_built=1950)])
+    assert [(r["building_number"], r["year_built"]) for r in out] == [(1, 1900), (2, 1940), (3, 1950)]
+    assert [r["building_number"] for r in unique_buildings([row(1, units=1), row(2, units=2)])] == [1, 2]

@@ -133,9 +133,11 @@ def run(county):
         LEFT JOIN read_csv('{classes}', all_varchar = true) d ON d.class_code = u.class
         ORDER BY apn"""), schema.PARCELS, county.curated("parcels"))
 
+    con.execute(f"CREATE VIEW pins AS SELECT DISTINCT pin FROM {raw('parcel_universe')}")
     whole = lambda col: f"TRY_CAST(TRY_CAST({col} AS DOUBLE) AS BIGINT)"
     case = lambda col, mapping: f"CASE {col} " + " ".join(f"WHEN '{k}' THEN {v}" for k, v in mapping.items()) + " END"
     schema.write(arrow(con, f"""
+        SELECT * FROM (
         SELECT pin AS apn, '{fips}' AS county_fips, {whole('card')} AS building_number,
                char_type_resd AS building_type, {whole('char_yrblt')} AS year_built,
                TRY_CAST(char_bldg_sf AS DOUBLE) AS living_area_sqft, TRY_CAST(char_beds AS DOUBLE) AS bedrooms,
@@ -157,7 +159,8 @@ def run(county):
         UNION ALL BY NAME
         SELECT apn, '{fips}' AS county_fips, property_type AS building_type, year_built, building_sqft, units,
                grade, nullif(stories, 0) AS stories
-        FROM commercial
+        FROM commercial)
+        WHERE apn IN (SELECT pin FROM pins)    -- current PINs only
         ORDER BY apn, building_number"""), schema.CHARACTERISTICS, county.curated("characteristics"))
 
     schema.write(arrow(con, f"""
@@ -165,4 +168,5 @@ def run(county):
                TRY_CAST(sale_price AS DOUBLE) AS sale_price, doc_no AS document_number,
                {whole('num_parcels_sale')} AS num_parcels, coalesce(mydec_deed_type, deed_type) AS deed_type
         FROM {raw("sales")}
+        WHERE TRY_CAST(sale_price AS DOUBLE) > 0 AND pin IN (SELECT pin FROM pins)    -- priced sales of current PINs
         ORDER BY sale_date, document_number, apn"""), schema.SALES, county.curated("sales"))

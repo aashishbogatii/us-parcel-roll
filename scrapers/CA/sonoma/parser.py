@@ -96,7 +96,7 @@ def sales(apn, fips, r):
     for date, doc, price, kind, multi in (
             ("SaleRecordingDate", "SaleDocNum", "SaleSalesPrice", "SaleTranserType", "SaleMultiParcel"),
             ("SalePriorRecordingDate", "SalePriorDocNum", "SalePriorSalesPrice", "SalePriorTransferType", "SalePriorMultiParcel")):
-        if r[date] or text(r[doc]):
+        if r[price] and r[price] > 0:
             rows.append({"apn": apn, "county_fips": fips, "sale_date": day(r[date]), "document_number": text(r[doc]),
                          "sale_price": r[price] or None, "deed_type": (text(r[kind]) or "").upper() or None,
                          "num_parcels": None if r[multi] else 1})    # multi-parcel: count not published

@@ -56,7 +56,7 @@ def run(county):
                {pos('SFRS-PORT-STALL')} AS carport_spaces, {pos('SFRS-PORT-SQF')} AS carport_sqft,
                nullif({num('SFRS-BAS1-SIZE')} + {num('SFRS-BAS2-SIZE')}, 0) AS total_basement_sqft,
                {num('SFRS-NBR-FIRPLC')}::INT AS fireplaces, trim("SFRS-POOL-TYPE") NOT IN ('', '0') AS pool
-        FROM chars WHERE {num('SFRS-SEQ')} > 0
+        FROM chars WHERE {num('SFRS-SEQ')} > 0 AND "PARCEL-NBR" IN (SELECT PARCEL FROM roll)
         UNION ALL BY NAME
         SELECT "PARCEL-NBR" AS apn, '{fips}' AS county_fips,
                100 + {num('OTHR-SEQ')}::INT AS building_number,    -- other buildings numbered from 101
@@ -65,5 +65,5 @@ def run(county):
                coalesce({pos('OTHR-GRO-LEASE')}, nullif({num('OTHR-NBR-UNITS')} * {num('OTHR-AVG-SF-UNITS')}, 0)) AS building_sqft,
                {pos('OTHR-NBR-UNITS')}::INT AS units, {pos('OTHR-NBR-STORIES')} AS stories,
                nullif(trim("OTHR-STRUC-QUAL"), '') AS grade
-        FROM chars WHERE {num('OTHR-SEQ')} > 0
+        FROM chars WHERE {num('OTHR-SEQ')} > 0 AND "PARCEL-NBR" IN (SELECT PARCEL FROM roll)
         ORDER BY apn, building_number""").to_arrow_table(), schema.CHARACTERISTICS, county.curated("characteristics"))

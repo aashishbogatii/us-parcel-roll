@@ -186,6 +186,18 @@ def buildings(apn, fips, page):
                      "units": whole("Number of units"), "garage_sqft": number(b.get("Garage Size")) or None,
                      "fireplaces": int(number(b.get("FirePlaces")) or 0) if b.get("FirePlaces") else None,
                      "pool": b.get("Pools", "").upper() not in ("", "0", "N", "NO") if "Pools" in b else None})
+    return unique_buildings(rows)
+
+
+def unique_buildings(rows):
+    """Drop empty and repeated building tables; number by page order when sequence numbers collide."""
+    facts = ("building_type", "year_built", "living_area_sqft", "building_sqft", "bedrooms", "bathrooms", "units", "garage_sqft")
+    rows = [r for r in rows if any(r[k] is not None for k in facts) or r["fireplaces"] or r["pool"]]
+    rows = list({tuple(r.items()): r for r in rows}.values())
+    numbers = [r["building_number"] for r in rows]
+    if None in numbers or len(set(numbers)) < len(numbers):
+        for i, r in enumerate(rows, 1):
+            r["building_number"] = i
     return rows
 
 
