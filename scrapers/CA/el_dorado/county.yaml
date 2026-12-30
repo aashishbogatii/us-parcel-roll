@@ -7,7 +7,7 @@ year: 2026
 parcels:                        # El Dorado County GIS parcel layer (owner edcgis), updated 2026-12-17
   source_url: https://services.arcgis.com/UHg8l1wC48WQyDSO/arcgis/rest/services/Parcels/FeatureServer/1
   concurrency: 4
-  fields:                       # our name: the layer's field
+  fields:                       # schema column: layer field
     apn: PRCL_12DIGIT
     address: PRCL_ADDR
     land_use: USE_CD_LITPRI
@@ -19,7 +19,7 @@ parcels:                        # El Dorado County GIS parcel layer (owner edcgi
 megabyte: eldorado              # Assessor print view common1.mptsweb.com/mbap/eldorado/asr/AsrPrint/<apn>
 
 scrape:
-  rate: 5                       # req/s; ~6/s total on El Dorado stayed fast (median 0.8 s); counties do not slow each other
+  rate: 5                       # requests/s; ~6/s per county sustained (median response 0.8 s); limits apply per county
 
 fields:                          # columns this county provides (python -m parcelroll declare)
   assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,

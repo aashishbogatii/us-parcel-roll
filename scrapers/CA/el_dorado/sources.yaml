@@ -1,4 +1,4 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: Assessor print view (Megabyte)
@@ -7,7 +7,7 @@ assessment:
   other:
     - name: Tax bill (Megabyte)
       url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=eldorado&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
-      notes: values + total tax for the year asked; not collected
+      notes: values + total tax for the requested year; not collected
     - name: El Dorado County GIS parcel layer
       url: https://services.arcgis.com/UHg8l1wC48WQyDSO/arcgis/rest/services/Parcels/FeatureServer/1
       notes: LAND_VAL / STRUCT_VAL, no roll year; fallback for parcels without a page

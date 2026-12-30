@@ -1,4 +1,4 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: OC Assessor assessed value lookup
@@ -7,7 +7,7 @@ assessment:
   other:
     - name: OC Treasurer tax bill API
       url: https://taxbill.octreasurer.gov/ttcwebapi/api/v1/parceldetail/lookup
-      notes: POST; values + total tax; needs a session cookie
+      notes: POST; values + total tax; session cookie required
 
 parcels:
   used:
@@ -26,7 +26,7 @@ characteristics:
       notes: beds, baths, sq ft, lot, garage, year built; paid (free "Lite" is limited, captcha)
     - name: Parcels_OC ArcGIS
       url: https://services1.arcgis.com/9lDFdeC4JIBgML6L/ArcGIS/rest/services/Parcels_OC/FeatureServer
-      notes: living area, year built, pool; "Token Required"; likely Orange County, Florida
+      notes: living area, year built, pool; "Token Required"; not confirmed as Orange County, CA (name matches Orange County, Florida)
     - name: Vendors (landrecords.us, reportallusa.com)
       notes: year built, living area; paid
 
@@ -40,4 +40,4 @@ tax:
   other:
     - name: OC Treasurer tax bill API
       url: https://taxbill.octreasurer.gov/ttcwebapi/api/v1/parceldetail/lookup
-      notes: total tax; needs a session cookie; ~50 at once (500 gave 403s)
+      notes: total tax; session cookie required; ~50 concurrent requests (500 returns 403)

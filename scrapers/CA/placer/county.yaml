@@ -11,7 +11,7 @@ parcels:
 megabyte: placer                # Assessor print view common1.mptsweb.com/mbap/placer/asr/AsrPrint/<apn>: values (current roll), buildings, lot, deed
 
 scrape:
-  rate: 5                       # req/s; Assessor pages fast at ~6/s total on one county (tested 2026-12-28); never mixed up parcels
+  rate: 5                       # requests/s; ~6/s per county sustained without mismatched parcels
 
 fields:                          # columns this county provides (python -m parcelroll declare)
   assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,

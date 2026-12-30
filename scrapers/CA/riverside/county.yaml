@@ -9,12 +9,12 @@ parcels:
   layers:                       # inventory file name: layer id
     parcels_crest: 50           # PARCELS_CREST
     condos_crest: 30            # CONDOMINIUMS_CREST
-  tables:                       # no polygons
+  tables:                       # attribute tables, no geometry
     property_char: 80           # CREST_PROPERTY_CHAR: one row per building
   concurrency: 4
 
 roll_url: https://ca-riverside-acr.publicaccessnow.com/API/RPA/ValueHistory/Data    # assessor value history (JSON)
 
 scrape:
-  rate: 3                       # req/s; at 6 a 403 (AWS load balancer) after ~1,100 requests in 4 min; best real pace ~2/s
+  rate: 3                       # requests/s; 6/s triggers 403s from the AWS load balancer; effective throughput ~2/s
 

@@ -1,4 +1,4 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: Assessor parcel viewer API - current year values
@@ -9,7 +9,7 @@ parcels:
   used:
     - name: County open data parcel centroids (APN list only)
       url: https://data.saccounty.gov/
-      notes: ParcelCentroids.csv, copied in by hand (no download URL found)
+      notes: ParcelCentroids.csv, placed manually (no download URL)
     - name: Assessor parcel viewer API - parcel info
       url: https://assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels/public/{apn}
       notes: address, lat/lon (centroid), lot size, land use code, TRA, neighborhood, subdivision
@@ -39,10 +39,10 @@ sales:
   other:
     - name: Parcel viewer recent sales search
       url: https://assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/geosearch?location={point}&bufferAmount={feet}&layerList=PropertySales&outsrid=4326
-      notes: sales since 1/2023 with indicated price (from transfer tax), deed type, property type, beds, baths, area; by point + radius; location format not captured yet
+      notes: sales since 1/2023 with indicated price (from transfer tax), deed type, property type, beds, baths, area; by point + radius; location parameter format not determined
     - name: PropertySales map layer
       url: https://mapservices.gis.saccounty.gov/ArcGIS/rest/services/JSViewer/ASSESSOR/MapServer
-      notes: not queried yet
+      notes: not queried
 
 tax:
   other:

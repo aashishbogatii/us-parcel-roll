@@ -73,7 +73,7 @@ def assessment(apn, fips, v, land, improvement, total, owner_occupied):
     if v is None:    # not scraped or no roll search data: ArcGIS values, no exemptions
         return out | {"land_assessed_value": land, "improvement_assessed_value": improvement, "total_assessed_value": total}
     exemptions = v["Total_exemptions_value"] or 0
-    homeowner = exemptions if owner_occupied and exemptions <= HOMEOWNER_MAX else 0    # one total; owner-occupied up to 7,000 = homeowners
+    homeowner = exemptions if owner_occupied and exemptions <= HOMEOWNER_MAX else 0    # single total; owner-occupied and <= 7,000 counts as homeowners'
     return out | {"land_assessed_value": v["Land_Value"], "improvement_assessed_value": v["Improvements_Value"],
                   "other_assessed_value": (v["Fixtures_value"] or 0) + (v["Personal_property_value"] or 0),
                   "total_assessed_value": v["Total_assessed_value"], "homeowner_exemption": homeowner,

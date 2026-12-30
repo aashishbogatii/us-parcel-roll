@@ -49,18 +49,14 @@ def run(county):
 
 
 def annual_values(j, year):
-    """Values of the parcel's real property assessment for the roll year: {'land': .., 'impr': .., ...}, or None.
-
-    A PIN also lists tenants' business property accounts (personal property, fixtures, sometimes tenant structures).
-    The real property record is the one with land (else structures); if several (corrections), the newest non-void.
-    Exemptions missing from the history (net lower than values minus listed exemptions) count as other exemption.
-    """
+    """Roll-year real property values {land, impr, other, hox, oex, net} of a PIN, or None."""
     norm = lambda s: " ".join((s or "").split())    # "Personal  Property" -> "Personal Property"
     rows = [(norm(d.get("ValueTypeClassDescr")), norm(d.get("ValueTypeDescr")), norm(d.get("Attribute1Formatted")), d)
             for d in j["detail"]]
     annual = [r for r in j["records"] if r["taxyear"] == year and r["eventtype"] == "Annual" and norm(r.get("asmttype")) != "Void"]
     has = lambda r, parts: any(kind == "Assessed" and name == "Roll Value" and part in parts and d.get(str(r["asmtid"]))
                                for kind, name, part, d in rows)
+    # a PIN also lists tenant business accounts; the real property record has land, else structures; newest asmtid wins
     real = [r for r in annual if has(r, ("Land",))] or [r for r in annual if has(r, ("Structures", "Living Improvements"))]
     if not real:
         return None
@@ -81,7 +77,7 @@ def annual_values(j, year):
             out["hox" if "Homeowner" in name else "oex"] += abs(amount)
         elif kind == "Taxable" and name == "Net Taxable Value":
             out["net"] = amount
-    if out["net"] is not None:
+    if out["net"] is not None:    # exemptions absent from the history count as other exemption
         out["oex"] += max(0.0, out["land"] + out["impr"] + out["other"] - out["hox"] - out["oex"] - out["net"])
     return out
 

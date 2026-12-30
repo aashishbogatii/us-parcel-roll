@@ -49,7 +49,7 @@ class County:
         return f"{self.state}/{self.county}"
 
     def get(self, dotted, default=None):
-        """county.get("scrape.concurrency", 8)"""
+        """Value at a dotted county.yaml path, or default."""
         node = self.cfg
         for part in dotted.split("."):
             if not isinstance(node, dict) or node.get(part) is None:
@@ -58,7 +58,7 @@ class County:
         return node
 
     def secret(self, name):
-        """Env var <STATE>_<COUNTY>_<NAME>, e.g. CA_EXAMPLE_API_KEY."""
+        """Value of env var <STATE>_<COUNTY>_<NAME>."""
         key = f"{self.state}_{self.county}_{name}".upper()
         value = os.environ.get(key, "").strip()
         if not value:
@@ -66,13 +66,13 @@ class County:
         return value
 
     def module(self, name):
-        """The county's own scraper.py / parser.py."""
+        """Import scrapers/<state>/<county>/<name>.py."""
         if str(self.root) not in sys.path:
             sys.path.insert(0, str(self.root))
         return importlib.import_module(f"scrapers.{self.state}.{self.county}.{name}")
 
     def folder(self, layer, by_year=True):
-        """data/<layer>/CA/orange/2026/ (created if missing)."""
+        """<DATA_ROOT>/<layer>/<state>/<county>[/<year>], created if missing."""
         path = data_root() / layer / self.state / self.county
         if by_year:
             path = path / str(self.year)
@@ -92,7 +92,7 @@ class County:
         return self.folder("curated") / "assessments.parquet"
 
     def curated(self, name):
-        """curated/.../2026/<name>.parquet, e.g. county.curated("parcels") (see schema.py)"""
+        """Path of curated/<state>/<county>/<year>/<name>.parquet."""
         return self.folder("curated") / f"{name}.parquet"
 
 

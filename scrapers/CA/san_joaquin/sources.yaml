@@ -1,4 +1,4 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: Assessor print view (Megabyte)
@@ -7,7 +7,7 @@ assessment:
   other:
     - name: Tax bill (Megabyte)
       url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=sanjoaquin&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
-      notes: values, exemptions, net taxable, tax; used before the print view (Assessor comes first)
+      notes: values, exemptions, net taxable, tax; superseded by the Assessor print view
     - name: San Joaquin ArcGIS parcels
       url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
       notes: VALUE_ROLL_YEAR + original 2026 roll values; kept in inventory only
@@ -26,7 +26,7 @@ characteristics:
   other:
     - name: San Joaquin ArcGIS parcels
       url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
-      notes: year built, stories, beds, full / half baths, fireplace, living area, pool / spa, garage, quality class, units; county GIS, not used (Assessor first)
+      notes: year built, stories, beds, full / half baths, fireplace, living area, pool / spa, garage, quality class, units; county GIS, not used (Assessor source preferred)
     - name: Assessor page (Megabyte)
       url: https://common1.mptsweb.com/mbap/sanjoaquin/Asr/AsrMain/{apn}
       notes: same data as the print view, in tabs

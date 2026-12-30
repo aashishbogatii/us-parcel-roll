@@ -11,4 +11,4 @@ parcels:                        # values, exemptions, address, lat/lon (bulk)
 roll_url: https://portal.assessor.lacounty.gov/api    # Assessor portal: characteristics, zoning, transfers
 
 scrape:
-  rate: 10                      # parcels/s = 20 requests/s (2 per parcel); 40 requests/s tested, slower answers
+  rate: 10                      # parcels/s (2 requests per parcel); higher rates slow responses

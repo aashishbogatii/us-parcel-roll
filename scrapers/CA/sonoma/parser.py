@@ -65,7 +65,7 @@ def assessment(apn, fips, r):
 def buildings(apn, fips, r):
     rows = []
     if r["BuildingIsPrimary"]:
-        kind = text(r["UseCodeType"])    # Residential / Commercial / ...; bedrooms only when it is missing
+        kind = text(r["UseCodeType"])    # Residential / Commercial / ...; bedroom count decides when blank
         home = kind == "Residential" if kind else (r["BuildingPrimaryBedRooms"] or 0) > 0
         size = r["BuildingPrimarySize"] or None
         full, half = r["BuildingPrimaryBaths"], r["BuildingPrimaryHalfBaths"]

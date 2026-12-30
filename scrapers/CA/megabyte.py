@@ -57,7 +57,7 @@ def download_parcels(county):
     pq.write_table(pa.Table.from_pylist(rows), full, compression="zstd")
     print(f"  {len(rows):,} rows -> {full}")
 
-    fields = county.get("parcels.fields")    # our name: the layer's field; only apn is required
+    fields = county.get("parcels.fields")    # schema column: layer field; only apn is required
     pick = lambda name, cast="": (f"nullif(trim(\"{fields[name]}\"), ''){cast} AS {name}" if name in fields
                                   else f"NULL{cast} AS {name}")
     address = (f"regexp_replace(nullif(trim(\"{fields['address']}\"), ''), ' +', ' ', 'g')" if "address" in fields
@@ -140,7 +140,7 @@ def tables(page):
 
 
 def read_raw(county):
-    """raw.db -> {apn: print view tables}; old Placer rows ({"bill", "page"} JSON) use their page."""
+    """raw.db -> {apn: print view tables}; legacy Placer rows ({"bill", "page"} JSON) use the page."""
     out = {}
     for apn, body in sqlite3.connect(county.raw_dir / "raw.db").execute("SELECT apn, body FROM raw WHERE status = 'ok'"):
         text = zlib.decompress(body).decode() if body else ""
@@ -174,7 +174,7 @@ def buildings(apn, fips, page):
         if cap != "Building Description":
             continue
         home = ("RESID" in b.get("Building Type", "").upper() or (number(b.get("Bedrooms")) or 0) > 0
-                or home_parcel)    # building type is often blank; then the parcel's property type decides
+                or home_parcel)    # building type is often blank; falls back to the parcel property type
         sqft = number(b.get("Building Square Footage")) or None
         full, half = number(b.get("Full Baths")), number(b.get("Half Baths"))
         whole = lambda k: int(number(b.get(k))) if number(b.get(k)) else None

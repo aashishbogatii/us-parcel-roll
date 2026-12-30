@@ -1,4 +1,4 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: Assessor 2026 secured roll search
@@ -7,7 +7,7 @@ assessment:
   other:
     - name: SANDAG ArcGIS parcel layer
       url: https://geo.sandag.org/server/rest/services/Hosted/Parcels/FeatureServer/0
-      notes: asr_land / asr_impr / asr_total, no roll year; used as fallback until a parcel is scraped
+      notes: asr_land / asr_impr / asr_total, no roll year; fallback for parcels not yet scraped
 
 parcels:
   used:
@@ -30,7 +30,7 @@ characteristics:
       notes: characteristics incl. year built; 25 free searches per 30 days, then paid
     - name: Assessor property information
       url: https://www.sdarcc.gov/content/arcc/home/divisions/assessor/property-records.html
-      notes: says characteristics are online only through ParcelQuest
+      notes: characteristics available online only through ParcelQuest
 
 sales:
   used:
@@ -48,7 +48,7 @@ tax:
   other:
     - name: Tax collector special assessments
       url: https://specialassessments.sandiegocounty.gov/SpecialAssessments/GetResults
-      notes: POST parcelnumber; fiscal year, values, exemptions, tax rate, base tax, special assessments, total tax; ~3/s safe (3.6/s blocked after ~10 min)
+      notes: POST parcelnumber; fiscal year, values, exemptions, tax rate, base tax, special assessments, total tax; max ~3/s (3.6/s blocked after ~10 min)
     - name: Payment portal
       url: https://wps.sdttc.com/webpayments/CoSDTreasurer2/search
       notes: installments, bill PDF; amounts 0 once paid

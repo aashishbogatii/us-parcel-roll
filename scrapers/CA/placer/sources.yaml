@@ -1,4 +1,4 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: Assessor print view (Megabyte)
@@ -7,7 +7,7 @@ assessment:
   other:
     - name: Tax bill (Megabyte)
       url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=placer&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
-      notes: values for the year asked + total tax; issued ~Oct; mixes up parcels past ~6/s (shared with San Joaquin)
+      notes: values for the requested year + total tax; issued ~Oct; returns wrong parcels above ~6/s (host shared with San Joaquin)
     - name: Public_Parcels ArcGIS
       url: https://services6.arcgis.com/PArfeTGcwA9RGNzN/arcgis/rest/services/Public_Parcels/FeatureServer/0
       notes: LandValue / Structure, no roll year; fallback for unscraped parcels
@@ -43,7 +43,7 @@ tax:
   other:
     - name: Tax bill (Megabyte)
       url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=placer&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
-      notes: total tax; not collected now
+      notes: total tax; not collected
     - name: Tax collector (Megabyte)
       url: https://common3.mptsweb.com/MBC/placer/tax/main/{apn}/2026/0000
       notes: installments, tax lines, no values

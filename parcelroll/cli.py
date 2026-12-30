@@ -50,7 +50,7 @@ def parse(county):
 
 
 def check(county):
-    """fields.parquet and manifest.json for the county's curated files."""
+    """Write fields.parquet and manifest.json for the county's curated files."""
     return manifest.run(county, profile.run(county))
 
 

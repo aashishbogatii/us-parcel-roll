@@ -1,10 +1,4 @@
-"""Cook raw open data + raw.db (incentive-class market values) -> curated parcels, assessments_<stage>,
-characteristics and sales.
-
-Market value: assessed value / level for classes 1, 2, 3 and 5 (levels in county.yaml); scraped from the
-Assessor's site for incentive classes 4, 6, 7, 8, 9; empty for exempt (EX) and railroad (RR) parcels.
-Exemptions and tax stay empty until the roll year's bills exist.
-"""
+"""Cook raw open data + raw.db (incentive-class market values) -> curated parcels, assessments_<stage>, characteristics, sales."""
 
 import html
 import json
@@ -17,7 +11,7 @@ import pyarrow as pa
 
 from parcelroll import schema
 
-STAGES = {"mailed": "mailed", "certified": "certified", "final": "board"}    # our stage: open data column prefix
+STAGES = {"mailed": "mailed", "certified": "certified", "final": "board"}    # stage: open data column prefix
 PROCESS = {"CCAOVALUE": "mailed", "CCAOFINAL": "certified", "BORVALUE": "final"}    # site's process name: stage
 CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
 SIDE = re.compile(r'DataletSideHeading">([^<]*)</td>\s*<td[^>]*>([^<]*)</td>')
@@ -96,6 +90,7 @@ def run(county):
     fips = county.county_fips
     con = duckdb.connect()
     con.register("mv", scraped(county))
+    # market value: AV / level for classes 1, 2, 3, 5; scraped for incentive classes; null for EX and RR
     level = "CASE left(class, 1) " + " ".join(f"WHEN '{d}' THEN {v}" for d, v in county.get("levels").items()) + " END"
 
     for stage, prefix in STAGES.items():

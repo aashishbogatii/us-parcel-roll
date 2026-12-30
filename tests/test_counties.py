@@ -452,8 +452,7 @@ def test_scrape_parcels_slows_down_on_errors(monkeypatch, capsys):
 
 
 def test_cook_parser():
-    """Market value: AV / level for class 2, scraped for class 6 (land/building only for the latest stage);
-    one assessments file per stage; parcels, characteristics and sales from the open data columns."""
+    """Market value: AV / level for class 2, scraped for class 6; one assessments file per stage."""
     from parcelroll import schema
     c = get_county("IL/cook")
     s = lambda rows: pa.Table.from_pylist([{k: (None if v is None else str(v)) for k, v in r.items()} for r in rows])
@@ -540,7 +539,7 @@ def test_cook_parser():
 
 
 def test_scrape_parcels_stops_when_site_is_down(monkeypatch, capsys):
-    """3 batches in a row with 50%+ errors stop the run with a warning instead of pausing for hours."""
+    """3 consecutive batches with 50%+ errors stop the run with a warning."""
     monkeypatch.setattr(scrape, "PAUSE", 0)
     c = get_county("CA/san_diego")
     c.cfg["scrape"] = {"rate": 200}

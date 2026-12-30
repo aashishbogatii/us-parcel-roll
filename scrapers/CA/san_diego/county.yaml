@@ -11,4 +11,4 @@ parcels:
 roll_url: https://www.sdarcc.gov/bin/cosd/parcel-request    # assessor 2026 secured roll search (JSON)
 
 scrape:
-  rate: 6                       # req/s; at 10 ~10-15% of connections were dropped (no HTTP error); ~90/s got 403 for ~5 min
+  rate: 6                       # requests/s; at 10/s ~10-15% of connections drop without an HTTP error; ~90/s triggers a ~5 min 403 block

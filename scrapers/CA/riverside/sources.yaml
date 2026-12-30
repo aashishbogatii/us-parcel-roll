@@ -1,9 +1,9 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: Assessor value history API
       url: https://ca-riverside-acr.publicaccessnow.com/API/RPA/ValueHistory/Data?pin={apn}&year=10
-      notes: headers ModuleId 409, TabId 65, Accept application/json; tax year 2026; values + every exemption by type; ~3/s safe (6/s got 403s)
+      notes: headers ModuleId 409, TabId 65, Accept application/json; tax year 2026; values + every exemption by type; max ~3/s (403 at 6/s)
   other:
     - name: ArcGIS layer 100 CREST_TAXYEAR
       url: https://gis.countyofriverside.us/arcgis_mapping/rest/services/OpenData/Assessor/MapServer/100
@@ -49,7 +49,7 @@ sales:
       notes: full transfer history (1974 on) with document number + sale price; HTML; same server as the value API
     - name: RivCoView assessment info
       url: https://rivcoview.rivcoacr.org/data/ajaxcalls/db/getData.php
-      notes: last 5 sales with price, sale type, Qualified flag; max 1/s (~10.5 days)
+      notes: last 5 sales with price, sale type, Qualified flag; max 1/s (~10.5 days for all parcels)
     - name: Assessor property report
       url: https://ca-riverside-acr.publicaccessnow.com/PropertySearch/Valuation/PropertyReport.aspx?p={apn}
       notes: PDF download per parcel

@@ -58,7 +58,7 @@ def download(url, out, threads):
 
     def fetch(a_b):
         where, out_fields = f"{oid} BETWEEN {a_b[0]} AND {a_b[1]}", ",".join(f["name"] for f in fields)
-        if meta.get("type") == "Table":    # no shapes: geojson + outSR is refused
+        if meta.get("type") == "Table":    # tables have no geometry; geojson with outSR is rejected
             return [{**f["attributes"], "geometry": None} for f in get(f"{url}/query", where=where, outFields=out_fields, f="json")["features"]]
         features = get(f"{url}/query", where=where, outFields=out_fields, outSR=4326, geometryPrecision=6, f="geojson")["features"]
         return [{**f["properties"], "geometry": json.dumps(f["geometry"]) if f["geometry"] else None} for f in features]

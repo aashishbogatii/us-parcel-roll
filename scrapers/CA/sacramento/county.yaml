@@ -5,14 +5,15 @@ county_fips: "06067"
 year: 2026
 
 parcels:
-  centroids: ParcelCentroids.csv    # APN list only; copied into inventory/ by hand (no download URL found)
+  centroids: ParcelCentroids.csv    # APN list only; placed in inventory/ manually (no download URL)
 
 roll_url: https://assessorparcelviewer.saccounty.gov/GISWebService/api/gisapps/parcels
 
 scrape:
-  rate: 10                      # parcels/s = 40 requests/s (4 per parcel); faster got the IP firewall-blocked for ~1 hour
-  threads: 40                   # (200 threads x 4 calls, 2026-12-28); 1 call/parcel at 100 threads held ~277/s (2026-12-01)
-  pause_minutes: 6              # when blocked: wait, try again, repeat until it lifts
+  rate: 10                      # parcels/s (4 requests per parcel); higher rates trigger an IP block
+  threads: 40
+  pause_minutes: 6              # wait after a block before retrying; repeats until the block lifts
+
 
 fields:                          # columns this county provides (python -m parcelroll declare)
   assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,

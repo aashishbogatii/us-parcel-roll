@@ -1,11 +1,4 @@
-"""Market values of incentive-class parcels (4, 6, 7, 8, 9) from the Assessor's property details site -> raw.db.
-
-Two pages per parcel, saved as {"summary": ..., "current": ...} (the value tables only):
-  value_summary_cc      total market value and assessed values at every stage (mailed / certified / board)
-  curyear_asmt_values   land, building and total market value at the latest stage
-
-No login or cookie needed: these page links answer a plain request.
-"""
+"""Cook Assessor property details -> raw.db: market values of incentive-class parcels (4, 6, 7, 8, 9)."""
 
 import json
 
@@ -13,6 +6,7 @@ import duckdb
 
 from parcelroll.scrape import BLOCKED, browser_session, scrape_parcels
 
+# summary: total market and assessed values per stage; current: land / building / total market value, latest stage
 PAGES = {"summary": "value_summary_cc", "current": "curyear_asmt_values"}
 
 

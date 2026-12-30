@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 import requests
 
-BLOCKED = {403, 429, 503}    # HTTP codes that mean the site is limiting us
+BLOCKED = {403, 429, 503}    # HTTP codes treated as a block or rate limit
 PAUSE = 300                  # seconds all requests wait after a block
 RETRY_ROUNDS = 3             # errors are fetched again at the end of a run
 MAX_THREADS = 100
@@ -25,14 +25,8 @@ def browser_session():
 
 
 def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None):
-    """Fetch every APN not yet in raw.db at scrape.rate requests per second (all threads together).
-
-    fetch(session, apn) -> (status, body): 'ok', 'no_data', 'no_bill' or 'error', with a text body or None.
-    'blocked' pauses all requests (scrape.pause_minutes, default PAUSE) and lowers the rate once per block; it keeps
-    pausing and retrying until the block lifts, up to scrape.max_block_minutes (default 120), then stops.
-    After each batch (about a minute): 5%+ errors slows the rate to 70%; 50%+ errors pauses PAUSE seconds.
-    Each thread has its own session from new_session(). scrape.threads overrides the thread count.
-    """
+    """Fetch APNs missing from raw.db at scrape.rate requests/s across all threads.
+    fetch(session, apn) returns (status, body); status is ok, no_data, no_bill, error or blocked."""
     rate = county.get("scrape.rate")
     if not rate:
         raise SystemExit("set scrape.rate (requests per second) in county.yaml")
@@ -41,7 +35,7 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
     db.execute("CREATE TABLE IF NOT EXISTS raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
     done = {r[0] for r in db.execute("SELECT apn FROM raw WHERE status != 'error'")}
     todo = [a for a in apns if a not in done][:limit]
-    threads = county.get("scrape.threads") or min(MAX_THREADS, max(4, int(rate * 10)))    # enough for 10 s answers
+    threads = county.get("scrape.threads") or min(MAX_THREADS, max(4, int(rate * 10)))    # covers 10 s response times
     print(f"  {len(apns):,} parcels, {len(todo):,} to fetch at {rate} req/s")
     local, lock, stop = threading.local(), threading.Lock(), threading.Event()
     pause = (county.get("scrape.pause_minutes") or PAUSE / 60) * 60
@@ -49,7 +43,7 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
     t = {"turn": 0.0, "paused_until": 0.0, "rate": rate, "bad_batches": 0, "block_since": None, "blocked": False}
 
     def wait_turn():
-        """Requests go out 1/rate seconds apart, all threads together, and not during a pause."""
+        """Space requests 1/rate seconds apart across threads; hold during a pause."""
         with lock:
             turn = max(t["turn"], time.monotonic())
             t["turn"] = turn + 1 / t["rate"]
@@ -57,7 +51,7 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         stop.wait(max(0.0, t["paused_until"] - time.monotonic()))
 
     def pause_all(reason="blocked"):
-        """No requests for a while; the first pause of a block also lowers the rate to 70%."""
+        """Pause all requests; the first pause of a block also lowers the rate to 70%."""
         with lock:
             now = time.monotonic()
             if t["paused_until"] < now:    # a new pause
@@ -74,8 +68,7 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
             t["turn"] = max(t["turn"], t["paused_until"])
 
     def check_errors(errors, n):
-        """Many errors in the last batch: slow down (5%+) or pause (50%+); 3 such pauses in a row stop the run.
-        Small batches (retries) are skipped."""
+        """Slow to 70% at 5%+ batch errors, pause at 50%+; three consecutive 50%+ batches stop the run."""
         if n < 50:
             return
         t["bad_batches"] = t["bad_batches"] + 1 if errors >= n / 2 else 0

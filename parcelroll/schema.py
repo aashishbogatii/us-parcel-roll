@@ -1,15 +1,4 @@
-"""Columns of the curated files: the same for every state and county.
-
-A column is left empty (null) when a county doesn't publish it; values are never estimated.
-
-curated/<state>/<county>/<year>/
-    parcels.parquet                  one row per parcel
-    assessments.parquet              one row per parcel: the roll values (counties with one roll a year)
-    assessments_<stage>.parquet      counties with stages instead (Cook: mailed, certified, final)
-    characteristics.parquet          one row per building
-    sales.parquet                    one row per parcel and sale
-    fields.parquet                   how full each column is, against the county's declared fields
-"""
+"""Curated file schemas, shared by all counties; unpublished columns are null, never estimated."""
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -41,8 +30,8 @@ CHARACTERISTICS = pa.schema([
     ("building_sqft", F),                                     # whole building, gross (commercial, apartments)
     ("bedrooms", F), ("bathrooms", F),                        # bathrooms: full + 0.5 per half bath
     ("units", I), ("stories", F), ("total_rooms", I),
-    ("grade", S), ("condition", S),                           # construction quality / condition, as the county words it
-    ("heating", S), ("cooling", S), ("roof_type", S), ("exterior_wall", S),    # as the county words them
+    ("grade", S), ("condition", S),                           # construction quality / condition, county wording
+    ("heating", S), ("cooling", S), ("roof_type", S), ("exterior_wall", S),    # county wording
     ("garage_spaces", F), ("garage_sqft", F), ("carport_spaces", F), ("carport_sqft", F),
     ("basement_type", S), ("total_basement_sqft", F), ("finished_basement_sqft", F),
     ("fireplaces", I), ("pool", B),
@@ -60,7 +49,7 @@ SALES = pa.schema([
 
 FIELDS = pa.schema([    # fields.parquet: one row per curated file and column (parcelroll/profile.py)
     ("file", S), ("field", S), ("rows", I), ("filled", I), ("filled_pct", F),
-    ("declared", B),        # listed under fields: in county.yaml (empty when the county has no list yet)
+    ("declared", B),        # listed under fields: in county.yaml (null when the county has no fields: block)
     ("status", S),          # ok / missing (declared, empty) / not_provided / unexpected (filled, not declared) / undeclared
 ])
 

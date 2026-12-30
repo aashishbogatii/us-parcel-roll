@@ -1,4 +1,4 @@
-# Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
 assessment:
   used:
     - name: Assessor print view (Megabyte)
@@ -10,7 +10,7 @@ assessment:
       notes: values + total tax; not collected
     - name: Tulare County Public_Parcels layer
       url: https://services2.arcgis.com/bYBANhmQGwSSLC0l/ArcGIS/rest/services/Public_Parcels/FeatureServer/0
-      notes: LAND_VAL / IMP_VAL / PP_VAL / exemptions from an older roll (001-051-002: 75,749 land vs 83,631 on the page); kept in inventory only
+      notes: 'LAND_VAL / IMP_VAL / PP_VAL / exemptions from an older roll (001-051-002: 75,749 land vs 83,631 on the page); kept in inventory only'
 
 parcels:
   used:

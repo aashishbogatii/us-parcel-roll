@@ -1,8 +1,4 @@
-"""Cook County open data (Socrata API) -> raw/<dataset>.parquet, plus the Assessor's class code list.
-
-Values (mailed / certified / board), parcels, addresses, characteristics and sales. Everything is saved
-as text, exactly as the API gives it; the parser turns it into numbers.
-"""
+"""Cook County open data (Socrata) -> raw/<dataset>.parquet as text columns, plus the Assessor class code list."""
 
 import csv
 import io
@@ -18,7 +14,7 @@ UA = {"User-Agent": "Mozilla/5.0"}
 
 
 def get(url, **params):
-    """GET, retrying errors and dropped connections (the API sometimes closes the connection)."""
+    """GET with retries on HTTP errors and dropped connections."""
     for attempt in range(6):
         try:
             r = requests.get(url, params=params, headers=UA, timeout=600)
