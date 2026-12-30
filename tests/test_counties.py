@@ -305,11 +305,11 @@ def test_riverside_parser():
         {"PIN": "320233005", "BUILDING_ID": 60044, "YEAR_BUILT": 1975, "NUMBER_OF_STORIES": 1, "LIVING_AREA": 1515.0,
          "BEDROOM_COUNT": 4, "BATH_COUNT": 2, "QUALITY_CODE": "6.0", "GARAGE_SIZE": 483.0, "HAS_POOL": "1",
          "DESIGN_TYPE": "Modern Single Family Residence (1950-1990)", "ACTUAL_AREA": 1998.0, "CENTRAL_HEATING": "Yes",
-         "CENTRAL_COOLING": "No", "ROOF_TYPE": "Tile/Slate", "CARPORT_SIZE": None},
+         "CENTRAL_COOLING": "No", "ROOF_TYPE": "Tile/Slate", "CARPORT_SIZE": None, "HAS_FIREPLACE": "Yes"},
         {"PIN": "320233005", "BUILDING_ID": 60045, "YEAR_BUILT": 1975, "NUMBER_OF_STORIES": 1, "LIVING_AREA": 0.0,
          "BEDROOM_COUNT": 0, "BATH_COUNT": 0, "QUALITY_CODE": "6.0", "GARAGE_SIZE": None, "HAS_POOL": "",
          "DESIGN_TYPE": "Residential Garage", "ACTUAL_AREA": 400.0, "CENTRAL_HEATING": "", "CENTRAL_COOLING": "",
-         "ROOF_TYPE": "Unknown", "CARPORT_SIZE": 200.0}]), c.inventory_dir / "property_char.parquet")
+         "ROOF_TYPE": "Unknown", "CARPORT_SIZE": 200.0, "HAS_FIREPLACE": "No"}]), c.inventory_dir / "property_char.parquet")
     c.module("parser").run(c)
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     assert p["320233005"]["address"] == "569 CAMINO LOS GALLOS PERRIS CA 92571" and p["673131025"]["address"] == "34040 DATE PALM DR CATHEDRAL CITY CA 92234"
@@ -319,6 +319,7 @@ def test_riverside_parser():
     assert (h["year_built"], h["living_area_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1975, 1515, 4, 2, 483, True, "6.0")
     assert (h["building_sqft"], h["heating"], h["cooling"], h["roof_type"]) == (None, "Central heating", "No central A/C", "Tile/Slate")
     assert (g["building_sqft"], g["heating"], g["roof_type"], g["carport_sqft"]) == (400, None, None, 200)
+    assert (h["fireplaces"], g["fireplaces"]) == (1, 0)
     out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, b = out["320233005"], out["673131025"]
     assert a["land_assessed_value"] == 65512 and a["improvement_assessed_value"] == 110111 and a["total_assessed_value"] == 175623

@@ -36,10 +36,11 @@ def run(county):
                CASE WHEN coalesce(LIVING_AREA, 0) = 0 THEN nullif(ACTUAL_AREA, 0) END AS building_sqft,
                CASE trim(CENTRAL_HEATING) WHEN 'Yes' THEN 'Central heating' WHEN 'No' THEN 'No central heating' END AS heating,
                CASE trim(CENTRAL_COOLING) WHEN 'Yes' THEN 'Central A/C' WHEN 'No' THEN 'No central A/C' END AS cooling,
-               nullif(nullif(trim(ROOF_TYPE), ''), 'Unknown') AS roof_type, nullif(CARPORT_SIZE, 0) AS carport_sqft
+               nullif(nullif(trim(ROOF_TYPE), ''), 'Unknown') AS roof_type, nullif(CARPORT_SIZE, 0) AS carport_sqft,
+               CASE trim(HAS_FIREPLACE) WHEN 'Yes' THEN 1 WHEN 'No' THEN 0 END AS fireplaces    -- yes/no only: 1 = has one
         FROM {inv('property_char')} WHERE PIN IS NOT NULL ORDER BY apn, building_number""").fetchall()
     cols = ["apn", "building_number", "building_type", "year_built", "stories", "living_area_sqft", "bedrooms", "bathrooms",
-            "grade", "garage_sqft", "pool", "building_sqft", "heating", "cooling", "roof_type", "carport_sqft"]
+            "grade", "garage_sqft", "pool", "building_sqft", "heating", "cooling", "roof_type", "carport_sqft", "fireplaces"]
     chars = [dict(zip(cols, r)) | {"county_fips": fips} for r in rows]
     for c in chars:
         c["pool"] = YES.get(c["pool"] or "")
