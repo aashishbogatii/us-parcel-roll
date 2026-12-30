@@ -4,7 +4,7 @@ county_name: Example County
 county_fips: "00000"
 year: 2026
 
-parcels:                        # in data/inventory/state=XX/county=<slug>/
+parcels:                        # in data/inventory/<ST>/<county>/
   source_url: https://...
   file: parcels.csv
 
