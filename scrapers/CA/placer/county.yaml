@@ -12,3 +12,10 @@ megabyte: placer                # Assessor print view common1.mptsweb.com/mbap/p
 
 scrape:
   rate: 5                       # req/s; Assessor pages fast at ~6/s total on one county (tested 2026-12-28); never mixed up parcels
+
+fields:                          # columns this county provides (python -m parcelroll declare)
+  assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,
+                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
+  characteristics: [apn, county_fips, building_number, building_type, year_built, living_area_sqft,
+                    building_sqft, bedrooms, bathrooms, units, garage_sqft, fireplaces, pool]
+  parcels: [apn, county_fips, address, lat, lon, lot_sqft, land_use, tax_rate_area]

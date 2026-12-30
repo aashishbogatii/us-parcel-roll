@@ -8,3 +8,8 @@ roll_url: https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Par
 
 scrape:
   concurrency: 4
+
+fields:                          # columns this county provides (python -m parcelroll declare)
+  assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,
+                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
+  parcels: [apn, county_fips, address, lat, lon, land_use_code, tax_rate_area]

@@ -13,3 +13,11 @@ scrape:
   rate: 10                      # parcels/s = 40 requests/s (4 per parcel); faster got the IP firewall-blocked for ~1 hour
   threads: 40                   # (200 threads x 4 calls, 2026-12-28); 1 call/parcel at 100 threads held ~277/s (2026-12-01)
   pause_minutes: 6              # when blocked: wait, try again, repeat until it lifts
+
+fields:                          # columns this county provides (python -m parcelroll declare)
+  assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,
+                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
+  characteristics: [apn, county_fips, building_number, building_type, year_built, effective_year,
+                    living_area_sqft, building_sqft, bedrooms, bathrooms, stories, grade, garage_spaces,
+                    garage_sqft, carport_sqft, finished_basement_sqft, pool]
+  parcels: [apn, county_fips, address, lat, lon, lot_sqft, land_use_code, zoning, tax_rate_area, neighborhood]
