@@ -5,12 +5,18 @@ assessment:
       url: https://santaclaracounty.telleronline.net/api/public-portal/search?PageId=1&SearchValues[APN]={apn}
       notes: GET /api/public-portal/xsrf-token first; headers X-XSRF-TOKEN, Btid, Tid, ngsw-bypass; 2026/2027 bill - values, exemptions, net taxable, tax; US connections only (403 otherwise)
   other:
+    - name: Assessor current roll layer (AIMS_PCLSRY2026, Assessor's own ArcGIS org sccasr)
+      url: https://services6.arcgis.com/BRNxRvKPYa4vNEI7/arcgis/rest/services/PCLS_AIMS_RY2020/FeatureServer/1
+      notes: '"parcels for Tax RY 2026"; 504,394 features (PAR, OVERFL PAR, SBEUtility); LAND, IMPROV, FIXED_EQ, STRUCTURE, PERS_PROP, HO_EX_VAL, EXVAL_2, TRA, situs, last deed (TRANS_DOC, DOC_NUM, DOC_TYP); bulk, 2,000 per query, no captcha; behind the Assessor "Search by Map" (asr.santaclaracounty.gov/online-services/property-search/search-by-map, web map 733aa72769284949a04904d65b31d20d); 2026-12-30 check: total equal to the tax bill on 7,756 of 7,837 parcels with both, bill lower on 80 (median 4.9%), higher on 1'
     - name: Assessor real property search
+      url: https://asr.santaclaracounty.gov/online-services/property-search/real-property
+      notes: roll values; reCAPTCHA + terms checkbox (manual only)
+    - name: Assessor notification of assessed value look-up
+      url: https://asr.santaclaracounty.gov/online-services/assessment-look-up/notification-of-assessed-value
+      notes: one parcel at a time; manual
+    - name: Assessor real property search (old site)
       url: https://www.sccassessor.org/apps2/realpropertysearch.aspx
       notes: roll values; reCAPTCHA
-    - name: Assessor property search
-      url: https://asr.santaclaracounty.gov/
-      notes: assessed value, deed number; Cloudflare (403)
 
 parcels:
   used:
@@ -29,7 +35,10 @@ characteristics:
   used: []
   other:
     - name: Assessor bulk data
-      notes: characteristics file; paid (~$585 on the 2021 form)
+      url: https://asr.santaclaracounty.gov/about-us/purchase-data/bulk-data
+      notes: property characteristic file, secured master file, situs, legal, key changes; paid order form (Data File Order Form 2021.pdf); not repeatable without buying each year
+    - name: Assessor ArcGIS org (sccasr)
+      notes: 2026-12-30 search of all 18 public items - parcels/current roll, mobile home parks, zip codes, book map; no building characteristics
     - name: ArcGIS building footprints
       url: https://maps.santaclaracounty.gov/server/rest/services/basic/SCCBuildings/MapServer/0
       notes: footprints + height, no APN
