@@ -19,3 +19,10 @@ megabyte: tulare                # Assessor print view common1.mptsweb.com/mbap/t
 
 scrape:
   rate: 5                       # req/s; Megabyte Assessor pages held ~6/s per county
+
+fields:                          # columns this county provides (python -m parcelroll declare)
+  assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,
+                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
+  characteristics: [apn, county_fips, building_number, year_built, living_area_sqft, building_sqft, bedrooms,
+                    bathrooms, units, garage_sqft, fireplaces, pool]
+  parcels: [apn, county_fips, address, lat, lon, lot_sqft, land_use, tax_rate_area]

@@ -114,6 +114,8 @@ def scrape(county, limit=None):
         if p.status_code != 200 or not found:
             return "error", f"page HTTP {p.status_code}: {p.text[:300]}"
         if found.group(1).replace("-", "") != apn:
+            if apn.startswith("9") and not found.group(1).startswith("9"):    # 900-series: the site shows the main parcel
+                return "no_data", f"shows the page of {found.group(1)}"
             return "error", f"got the page of {found.group(1)}"
         return "ok", page_part(p.text)
 
