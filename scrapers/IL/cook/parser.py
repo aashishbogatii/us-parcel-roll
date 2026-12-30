@@ -28,7 +28,7 @@ UNITS = {"None": 1, "Two": 2, "Three": 3, "Four": 4, "Five": 5, "Six": 6}
 COMMERCIAL_COLUMNS = {    # commercial worksheet columns used for characteristics and lot size: (column, type)
     "apn": ("keypin", "pin"), "worksheet_year": ("year", "int"), "property_type": ("property_type_use", "text"),
     "grade": ("investmentrating", "grade"), "year_built": ("yearbuilt", "int"), "building_sqft": ("bldgsf", "num"),
-    "land_sqft": ("landsf", "num"), "units": ("tot_units", "int"),
+    "land_sqft": ("landsf", "num"), "units": ("tot_units", "int"), "stories": ("stories", "num"),
 }
 
 
@@ -148,7 +148,8 @@ def run(county):
                {case('char_apts', UNITS)} AS units, {case('char_type_resd', STORIES)} AS stories,
                char_cnst_qlty AS grade, char_repair_cnd AS condition,
                TRY_CAST(regexp_extract(char_gar1_size, '([0-9.]+)', 1) AS DOUBLE) AS garage_spaces,
-               char_bsmt AS basement_type, {whole('char_frpl')} AS fireplaces
+               char_bsmt AS basement_type, {whole('char_frpl')} AS fireplaces, {whole('char_rooms')} AS total_rooms,
+               char_heat AS heating, char_air AS cooling, char_roof_cnst AS roof_type, char_ext_wall AS exterior_wall
         FROM {raw("residential")}
         UNION ALL BY NAME
         SELECT pin AS apn, '{fips}' AS county_fips, {whole('card')} AS building_number,
@@ -160,7 +161,7 @@ def run(county):
         WHERE lower(coalesce(is_parking_space, 'false')) != 'true' AND lower(coalesce(is_common_area, 'false')) != 'true'
         UNION ALL BY NAME
         SELECT apn, '{fips}' AS county_fips, property_type AS building_type, year_built, building_sqft, units,
-               grade
+               grade, nullif(stories, 0) AS stories
         FROM commercial
         ORDER BY apn, building_number"""), schema.CHARACTERISTICS, county.curated("characteristics"))
 

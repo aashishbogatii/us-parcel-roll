@@ -39,7 +39,7 @@ def run(county):
         SELECT p.apn, p.address, p.lat, p.lon, a.asr_land, a.asr_impr, a.asr_total, a.ownerocc = 'Y',
                a.usable_sq_feet, a.acreage, a.nucleus_use_cd, a.nucleus_zone_cd, a.tranum,
                a.year_effective, a.total_lvg_area, a.bedrooms, a.baths, a.unitqty, a.qual_class_shape, a.garage_stalls,
-               a.pool
+               a.pool, a.carport_stalls
         FROM '{(county.inventory_dir / "parcels.parquet").as_posix()}' p
         LEFT JOIN (FROM read_parquet('{path}', hive_partitioning=false)
                    QUALIFY row_number() OVER (PARTITION BY apn ORDER BY asr_total DESC NULLS LAST) = 1) a USING (apn)
@@ -47,7 +47,7 @@ def run(county):
 
     out = {"parcels": [], "assessments": [], "characteristics": []}
     for apn, (_, address, lat, lon, land, impr, total, owner_occupied, usable, acres, use, zone, tra,
-              eff, living, beds, baths, units, quality, garage, pool) in arcgis.items():
+              eff, living, beds, baths, units, quality, garage, pool, carport) in arcgis.items():
         out["parcels"].append({"apn": apn, "county_fips": fips, "address": address, "lat": lat, "lon": lon,
                                "lot_sqft": number(usable) or (round(acres * 43560) if acres else None),
                                "land_use_code": (use or "").strip() or None, "zoning": (zone or "").strip() or None,
@@ -61,7 +61,7 @@ def run(county):
                 "living_area_sqft": living, "bedrooms": number(beds),
                 "bathrooms": number(baths) / 10 if number(baths) else None,    # '025' = 2.5
                 "units": int(units) if units else None, "grade": (quality or "").strip() or None,
-                "garage_spaces": number(garage), "pool": {"Y": True, "N": False}.get((pool or "").strip())})
+                "garage_spaces": number(garage), "carport_spaces": number(carport), "pool": {"Y": True, "N": False}.get((pool or "").strip())})
     for name, s in (("parcels", schema.PARCELS), ("assessments", schema.ASSESSMENTS),
                     ("characteristics", schema.CHARACTERISTICS)):
         schema.write(pa.Table.from_pylist(out[name], s), s, county.curated(name))

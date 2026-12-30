@@ -52,7 +52,8 @@ def run(county):
                {pos('SFRS-NBR-BDRM')} AS bedrooms, {pos('SFRS-NBR-BATH')} AS bathrooms, NULL::INT AS units,
                1 + ({num('SFRS-FLR2-SIZE')} > 0)::INT + ({num('SFRS-FLR3-SIZE')} > 0)::INT AS stories,
                nullif(trim("SFRS-QUALITY"), '0') AS grade, {pos('SFRS-GARG-STALL')} AS garage_spaces,
-               {pos('SFRS-GARG-SQF')} AS garage_sqft,
+               {pos('SFRS-GARG-SQF')} AS garage_sqft, {pos('SFRS-TOTAL-ROOM')}::INT AS total_rooms,
+               {pos('SFRS-PORT-STALL')} AS carport_spaces, {pos('SFRS-PORT-SQF')} AS carport_sqft,
                nullif({num('SFRS-BAS1-SIZE')} + {num('SFRS-BAS2-SIZE')}, 0) AS total_basement_sqft,
                {num('SFRS-NBR-FIRPLC')}::INT AS fireplaces, trim("SFRS-POOL-TYPE") NOT IN ('', '0') AS pool
         FROM chars WHERE {num('SFRS-SEQ')} > 0

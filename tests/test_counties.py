@@ -159,9 +159,10 @@ def test_sacramento_parcels_and_parser():
 
     body = {"values": {"ParcelNumber": "22506210020000", "RollYear": "2026", "Land": 53778, "Structure": 161370,   # real response
                        "PersonalProperty": 0, "Fixtures": 0, "HomeOwnerExemption": 7000, "OtherExemption": 0, "Total": 208148},
-            "chars": {"resChars": {"GARAGE_AREA": "273", "PARKING_SPACES": "1", "POOL_YN": "0", "BuildingCharacteristics": [
+            "chars": {"resChars": {"GARAGE_AREA": "273", "PARKING_SPACES": "1", "POOL_YN": "0", "CARPORT_AREA": "240", "BuildingCharacteristics": [
                 {"HOME_INSTANCE": "1", "TYPE_OF_HOME": "Primary", "TOTAL_LIVING_SQ_FT": "1102", "BEDROOM_COUNT": "3",
-                 "TOTAL_BATH_COUNT": "1.5", "YEAR_BUILT": "1960", "EFFECTIVE_YEAR_BUILT": "1960", "FINISHED_BASEMENT_AREA": "0"}]},
+                 "TOTAL_BATH_COUNT": "1.5", "YEAR_BUILT": "1960", "EFFECTIVE_YEAR_BUILT": "1960", "FINISHED_BASEMENT_AREA": "0",
+                 "FLOOR_LEVEL": "2"}]},
                       "commChars": None},
             "parcel": {"SitusAddress1": "3609 BAINBRIDGE DR", "SitusAddress2": "NORTH HIGHLANDS, CA 95660", "LotSize": 6098.0,
                        "LandUseCode": "A1A00A", "TaxRateAreaCode": "59022", "NeighborhoodCode": "H9250",
@@ -187,6 +188,7 @@ def test_sacramento_parcels_and_parser():
     chars = {r["apn"]: r for r in read(c.curated("characteristics"))}
     h, b = chars["22506210020000"], chars["00703520130001"]
     assert (h["living_area_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["pool"]) == (1102, 1.5, 1960, 273, False)
+    assert (h["stories"], h["carport_sqft"]) == (2, 240)
     assert (b["building_sqft"], b["stories"], b["grade"], b["living_area_sqft"]) == (1095507, 7, "GoodA", None)
     assert not c.curated("sales").exists()    # deeds have no price
 
@@ -215,7 +217,7 @@ def test_san_diego_parser():
     c = get_county("CA/san_diego")
     base = {**dict.fromkeys(["situs_fraction", "situs_pre_dir", "situs_post_dir"], ""),
             **dict.fromkeys(["usable_sq_feet", "acreage", "nucleus_use_cd", "nucleus_zone_cd", "tranum", "year_effective",
-                             "total_lvg_area", "bedrooms", "baths", "unitqty", "qual_class_shape", "garage_stalls", "pool",
+                             "total_lvg_area", "bedrooms", "baths", "unitqty", "qual_class_shape", "garage_stalls", "carport_stalls", "pool",
                              "docdate", "docnmbr", "doctype"])}
     empty = dict.fromkeys(["situs_street", "situs_suffix", "situs_suite", "situs_community", "situs_zip"], "")
     rows = [    # real row, duplicate, disabled veteran, no value
@@ -224,7 +226,7 @@ def test_san_diego_parser():
          "y_coord": 1860788.52469136, "asr_land": 49921, "asr_impr": 103755, "asr_total": 153676, "ownerocc": "Y",
          "usable_sq_feet": "08500", "nucleus_use_cd": "110", "nucleus_zone_cd": "10", "tranum": "11001", "year_effective": "03",
          "total_lvg_area": 1868, "bedrooms": "004", "baths": "025", "unitqty": 1, "qual_class_shape": "D070 ",
-         "garage_stalls": "002", "pool": "Y", "docdate": "031424", "docnmbr": "065024", "doctype": "1"},
+         "garage_stalls": "002", "carport_stalls": "001", "pool": "Y", "docdate": "031424", "docnmbr": "065024", "doctype": "1"},
         {**base, **empty, "apn": "4982603900", "situs_address": 0, "x_coord": 0.0, "y_coord": 0.0,
          "asr_land": 1, "asr_impr": 1, "asr_total": 2, "ownerocc": None},
         {**base, **empty, "apn": "2356111900", "situs_address": 0, "x_coord": 6350492.0, "y_coord": 1860788.0,
@@ -253,6 +255,7 @@ def test_san_diego_parser():
     h = read(c.curated("characteristics"))
     assert len(h) == 1 and (h[0]["effective_year"], h[0]["living_area_sqft"], h[0]["bedrooms"], h[0]["bathrooms"]) == (2003, 1868, 4, 2.5)
     assert (h[0]["garage_spaces"], h[0]["pool"], h[0]["grade"], h[0]["year_built"]) == (2, True, "D070", None)
+    assert h[0]["carport_spaces"] == 1
     assert not c.curated("sales").exists()    # deeds have no price
     out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, vet, none = out["4982603900"], out["2356111900"], out["4507902200"]
@@ -301,14 +304,21 @@ def test_riverside_parser():
     pq.write_table(pa.Table.from_pylist([    # real layer 80 row for 102113008, moved to 320233005
         {"PIN": "320233005", "BUILDING_ID": 60044, "YEAR_BUILT": 1975, "NUMBER_OF_STORIES": 1, "LIVING_AREA": 1515.0,
          "BEDROOM_COUNT": 4, "BATH_COUNT": 2, "QUALITY_CODE": "6.0", "GARAGE_SIZE": 483.0, "HAS_POOL": "1",
-         "DESIGN_TYPE": "Modern Single Family Residence (1950-1990)"}]), c.inventory_dir / "property_char.parquet")
+         "DESIGN_TYPE": "Modern Single Family Residence (1950-1990)", "ACTUAL_AREA": 1998.0, "CENTRAL_HEATING": "Yes",
+         "CENTRAL_COOLING": "No", "ROOF_TYPE": "Tile/Slate", "CARPORT_SIZE": None},
+        {"PIN": "320233005", "BUILDING_ID": 60045, "YEAR_BUILT": 1975, "NUMBER_OF_STORIES": 1, "LIVING_AREA": 0.0,
+         "BEDROOM_COUNT": 0, "BATH_COUNT": 0, "QUALITY_CODE": "6.0", "GARAGE_SIZE": None, "HAS_POOL": "",
+         "DESIGN_TYPE": "Residential Garage", "ACTUAL_AREA": 400.0, "CENTRAL_HEATING": "", "CENTRAL_COOLING": "",
+         "ROOF_TYPE": "Unknown", "CARPORT_SIZE": 200.0}]), c.inventory_dir / "property_char.parquet")
     c.module("parser").run(c)
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     assert p["320233005"]["address"] == "569 CAMINO LOS GALLOS PERRIS CA 92571" and p["673131025"]["address"] == "34040 DATE PALM DR CATHEDRAL CITY CA 92234"
     assert -117.2 < p["320233005"]["lon"] < -117.1 and 33.8 < p["320233005"]["lat"] < 33.9
     assert p["320233005"]["land_use"] == "Single Family Dwelling" and p["320233005"]["lot_sqft"] == 10019
-    h = read(c.curated("characteristics"))[0]
+    h, g = read(c.curated("characteristics"))
     assert (h["year_built"], h["living_area_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1975, 1515, 4, 2, 483, True, "6.0")
+    assert (h["building_sqft"], h["heating"], h["cooling"], h["roof_type"]) == (None, "Central heating", "No central A/C", "Tile/Slate")
+    assert (g["building_sqft"], g["heating"], g["roof_type"], g["carport_sqft"]) == (400, None, None, 200)
     out = {r["apn"]: r for r in read(c.curated("assessments"))}
     a, b = out["320233005"], out["673131025"]
     assert a["land_assessed_value"] == 65512 and a["improvement_assessed_value"] == 110111 and a["total_assessed_value"] == 175623
@@ -465,7 +475,9 @@ def test_cook_parser():
     pq.write_table(s([{"pin": "A", "card": "1.0", "char_type_resd": "1 Story", "char_yrblt": "1955", "char_bldg_sf": "1200",
                        "char_land_sf": "8000", "char_beds": "3", "char_fbath": "1", "char_hbath": "1", "char_apts": "None",
                        "char_cnst_qlty": "Average", "char_repair_cnd": "Average", "char_gar1_size": "2 cars",
-                       "char_bsmt": "Full", "char_frpl": "1.0"}]), c.raw_dir / "residential.parquet")
+                       "char_bsmt": "Full", "char_frpl": "1.0", "char_rooms": "6.0", "char_heat": "Warm Air Furnace",
+                       "char_air": "Central A/C", "char_roof_cnst": "Shingle + Asphalt", "char_ext_wall": "Frame"}]),
+                   c.raw_dir / "residential.parquet")
     pq.write_table(s([{"pin": "D", "card": "1", "char_yrblt": "2001", "char_unit_sf": "900", "char_bedrooms": "2",
                        "char_full_baths": "2", "char_half_baths": None, "is_parking_space": "false", "is_common_area": "false"},
                       {"pin": "E", "card": "1", "char_yrblt": "2001", "char_unit_sf": None, "char_bedrooms": None,
@@ -476,7 +488,7 @@ def test_cook_parser():
                    c.raw_dir / "sales.parquet")
     columns = [col for col, _ in c.module("parser").COMMERCIAL_COLUMNS.values()]
     work = {**dict.fromkeys(columns), "pins": "B", "township": "Elk Grove", "bldgsf": "27346.0", "landsf": "48144.0", "investmentrating": "a",
-            "property_type_use": "Retail-Big Box Retail", "tot_units": None, "vacancy": "0.1", "caprate": "0.085",
+            "property_type_use": "Retail-Big Box Retail", "tot_units": None, "stories": "2.0", "vacancy": "0.1", "caprate": "0.085",
             "noi": "300000.5", "finalmarketvalue": "3869000.0"}
     pq.write_table(s([{**work, "keypin": "B", "year": "2022", "yearbuilt": "1990.0", "finalmarketvalue": "1.0"},
                       {**work, "keypin": "B", "year": "2025", "yearbuilt": "2014.0"}]), c.raw_dir / "commercial.parquet")
@@ -519,6 +531,8 @@ def test_cook_parser():
     assert b["building_type"] == "Retail-Big Box Retail" and chars["A"]["building_sqft"] is None
     assert not c.curated("commercial_valuations").exists()
     assert chars["A"]["bathrooms"] == 1.5 and chars["A"]["stories"] == 1 and chars["A"]["garage_spaces"] == 2
+    assert (chars["A"]["total_rooms"], chars["A"]["heating"], chars["A"]["cooling"], chars["A"]["roof_type"],
+            chars["A"]["exterior_wall"], b["stories"]) == (6, "Warm Air Furnace", "Central A/C", "Shingle + Asphalt", "Frame", 2)
     assert chars["A"]["units"] == 1 and chars["A"]["basement_type"] == "Full" and chars["A"]["building_number"] == 1
     assert chars["A"]["fireplaces"] == 1 and chars["D"]["fireplaces"] is None
     assert chars["D"]["living_area_sqft"] == 900 and chars["D"]["bathrooms"] == 2
@@ -579,9 +593,9 @@ def test_sonoma_parser():
             f"Value601{k}" for k in ("Land", "Structure", "Growing", "Fixtures", "FixturesRP", "PPBusiness", "PPMobileHome",
                                      "ExemptionHomeowner", "ExemptionOther", "NetValue")] + [
             f"BuildingPrimary{k}" for k in ("Size", "YearBuilt", "EffectiveYear", "BedRooms", "Baths", "HalfBaths",
-                                            "UnitCount", "Stories", "QualityClass", "GrgeAttached", "FirePlaces")] + [
+                                            "UnitCount", "Stories", "QualityClass", "GrgeAttached", "FirePlaces", "TotalRooms", "Carport")] + [
             "BuildingIsPrimary", "BuildingIsSecondary", "BuildingSecondaryCount", "BuildingSecondarySize",
-            "BuildingSecondaryUnitCount", "BuildingSecondaryGrgeAttached", "BuildingSecondaryGrgeDetached"] + [
+            "BuildingSecondaryUnitCount", "BuildingSecondaryGrgeAttached", "BuildingSecondaryGrgeDetached", "BuildingSecondaryCarport"] + [
             f"Sale{k}" for k in ("RecordingDate", "DocNum", "SalesPrice", "TranserType", "MultiParcel", "PriorRecordingDate",
                                  "PriorDocNum", "PriorSalesPrice", "PriorTransferType", "PriorMultiParcel")]
     motel = {**dict.fromkeys(cols), "Asmt": "001011004000", "Value601RollYear": 2026, "SitusFormatted1": "721 CLOVERDALE BLVD N",
@@ -591,13 +605,14 @@ def test_sonoma_parser():
              "Value601PPBusiness": 8530, "Value601NetValue": 2864027, "BuildingIsPrimary": 1, "BuildingPrimarySize": 4705,
              "BuildingPrimaryYearBuilt": 1952, "BuildingPrimaryEffectiveYear": 1952, "BuildingPrimaryBedRooms": 16,
              "BuildingPrimaryBaths": 16, "BuildingPrimaryHalfBaths": 0, "BuildingPrimaryUnitCount": 16, "BuildingPrimaryStories": 1,
-             "BuildingPrimaryQualityClass": "MC050B", "BuildingIsSecondary": 0, "SaleRecordingDate": 1682924400000,
+             "BuildingPrimaryQualityClass": "MC050B", "BuildingPrimaryTotalRooms": 17, "BuildingPrimaryCarport": 0, "BuildingIsSecondary": 0, "SaleRecordingDate": 1682924400000,
              "SaleDocNum": "2023R018668", "SaleSalesPrice": 2700000, "SaleTranserType": "FV", "SaleMultiParcel": 0,
              "SalePriorRecordingDate": 945244800000, "SalePriorDocNum": "1999R151880", "SalePriorSalesPrice": 350000,
              "SalePriorTransferType": "FV", "SalePriorMultiParcel": 0}
     rows = [motel, {**motel, "SitusFormatted1": "dup"},                                    # extra polygon of the same parcel
             {**dict.fromkeys(cols), "Asmt": "002011001000", "Value601RollYear": 2025, "SitusFormatted2": "CLOVERDALE CA",
-             "BuildingIsPrimary": 0, "BuildingIsSecondary": 1, "BuildingSecondaryCount": 2, "BuildingSecondarySize": 1034},
+             "BuildingIsPrimary": 0, "BuildingIsSecondary": 1, "BuildingSecondaryCount": 2, "BuildingSecondarySize": 1034,
+             "BuildingSecondaryCarport": 240},
             {**dict.fromkeys(cols), "Asmt": None}]                                          # road
     pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
     c.module("parser").run(c)
@@ -612,6 +627,7 @@ def test_sonoma_parser():
     assert a["002011001000"]["total_taxable_value"] is None                                # 2025 roll: not used
     assert b[0]["building_sqft"] == 4705 and b[0]["living_area_sqft"] is None and b[0]["units"] == 16 and b[0]["grade"] == "MC050B"
     assert b[1]["apn"] == "002011001000" and b[1]["building_type"] == "secondary (2 buildings)" and b[1]["building_sqft"] == 1034
+    assert (b[0]["total_rooms"], b[0]["carport_sqft"], b[1]["carport_sqft"]) == (17, None, 240)
     assert [(x["sale_date"].isoformat(), x["sale_price"]) for x in s] == [("2023-05-01", 2700000), ("1999-12-15", 350000)]
 
 
@@ -627,12 +643,12 @@ def test_san_bernardino_parser():
         "0108301020000~0510~91476~169756~0~0~0~4091~0.14\n" + "0108301040000~0510~65833~131664~0~7000~1~4091~0.14\n")
     sfr = ["SFRS-SEQ", "SFRS-CONST-TYPE", "SFRS-CONST-YEAR", "SFRS-EFF-YEAR", "SFRS-SIZE", "SFRS-NBR-BDRM", "SFRS-NBR-BATH",
            "SFRS-FLR2-SIZE", "SFRS-FLR3-SIZE", "SFRS-QUALITY", "SFRS-GARG-STALL", "SFRS-GARG-SQF", "SFRS-BAS1-SIZE",
-           "SFRS-BAS2-SIZE", "SFRS-NBR-FIRPLC", "SFRS-POOL-TYPE"]
+           "SFRS-BAS2-SIZE", "SFRS-NBR-FIRPLC", "SFRS-POOL-TYPE", "SFRS-TOTAL-ROOM", "SFRS-PORT-STALL", "SFRS-PORT-SQF"]
     oth = ["OTHR-SEQ", "OTHR-USE", "OTHR-STRUC-TYPE", "OTHR-CONST-YEAR", "OTHR-EFF-YEAR", "OTHR-GRO-LEASE", "OTHR-NBR-UNITS",
            "OTHR-AVG-SF-UNITS", "OTHR-NBR-STORIES", "OTHR-STRUC-QUAL"]
     (c.raw_dir / "characteristics.txt").write_text("~".join(["PARCEL-NBR"] + sfr + oth) + "\n" +
-        "0108301020000~1~D~1956~1956~1150~4~2~0~0~50~2~441~0~0~0~2~0~    ~ ~0~0~0~0~0~0~ \n" +
-        "0108301040000~0~ ~0~0~0~0~0~0~0~0~0~0~0~0~0~0~1~0611~D~1973~1973~0~6~900~2~A\n")
+        "0108301020000~1~D~1956~1956~1150~4~2~0~0~50~2~441~0~0~0~2~7~1~200~0~    ~ ~0~0~0~0~0~0~ \n" +
+        "0108301040000~0~ ~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~1~0611~D~1973~1973~0~6~900~2~A\n")
     pq.write_table(pa.Table.from_pylist([
         {"PRCLNUM": "010830102", "FULLADDR": "1357 N Amador Ave Unit A", "UNITID": "A", "MUNICIPALITY": "Ontario", "ROV_ZIPC": "91764", "STATUS": "Current", "lon": -117.1, "lat": 34.1},
         {"PRCLNUM": "010830102", "FULLADDR": "1357 N Amador Ave", "UNITID": None, "MUNICIPALITY": "Ontario", "ROV_ZIPC": "91764", "STATUS": "Current", "lon": -117.6, "lat": 34.08}]),
@@ -650,4 +666,5 @@ def test_san_bernardino_parser():
     h, o = b["0108301020000"], b["0108301040000"]
     assert (h["living_area_sqft"], h["bedrooms"], h["bathrooms"], h["garage_sqft"], h["pool"], h["grade"]) == (1150, 4, 2, 441, True, "50")
     assert (o["building_number"], o["building_sqft"], o["units"], o["stories"], o["living_area_sqft"]) == (101, 5400, 6, 2, None)
+    assert (h["total_rooms"], h["carport_spaces"], h["carport_sqft"], o["total_rooms"]) == (7, 1, 200, None)
     assert not c.curated("sales").exists()

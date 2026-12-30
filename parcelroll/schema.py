@@ -39,9 +39,10 @@ CHARACTERISTICS = pa.schema([
     ("living_area_sqft", F),                                  # finished living area (homes)
     ("building_sqft", F),                                     # whole building, gross (commercial, apartments)
     ("bedrooms", F), ("bathrooms", F),                        # bathrooms: full + 0.5 per half bath
-    ("units", I), ("stories", F),
+    ("units", I), ("stories", F), ("total_rooms", I),
     ("grade", S), ("condition", S),                           # construction quality / condition, as the county words it
-    ("garage_spaces", F), ("garage_sqft", F),
+    ("heating", S), ("cooling", S), ("roof_type", S), ("exterior_wall", S),    # as the county words them
+    ("garage_spaces", F), ("garage_sqft", F), ("carport_spaces", F), ("carport_sqft", F),
     ("basement_type", S), ("total_basement_sqft", F), ("finished_basement_sqft", F),
     ("fireplaces", I), ("pool", B),
 ])

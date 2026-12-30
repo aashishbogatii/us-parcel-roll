@@ -76,15 +76,18 @@ def buildings(apn, fips, r):
                      "bedrooms": r["BuildingPrimaryBedRooms"] if home else None,
                      "bathrooms": (full or 0) + 0.5 * (half or 0) if home and (full or half) else None,
                      "units": r["BuildingPrimaryUnitCount"] or None, "stories": r["BuildingPrimaryStories"] or None,
+                     "total_rooms": r["BuildingPrimaryTotalRooms"] or None,
                      "grade": text(r["BuildingPrimaryQualityClass"]),
                      "garage_sqft": r["BuildingPrimaryGrgeAttached"] or None,
+                     "carport_sqft": r["BuildingPrimaryCarport"] or None,
                      "fireplaces": r["BuildingPrimaryFirePlaces"], "pool": bool(r["HasPool"])})
     if r["BuildingIsSecondary"]:    # one summary row for all secondary buildings
         rows.append({"apn": apn, "county_fips": fips, "building_number": 2,
                      "building_type": f"secondary ({r['BuildingSecondaryCount'] or 0} buildings)",
                      "building_sqft": r["BuildingSecondarySize"] or None,
                      "units": r["BuildingSecondaryUnitCount"] or None,
-                     "garage_sqft": ((r["BuildingSecondaryGrgeAttached"] or 0) + (r["BuildingSecondaryGrgeDetached"] or 0)) or None})
+                     "garage_sqft": ((r["BuildingSecondaryGrgeAttached"] or 0) + (r["BuildingSecondaryGrgeDetached"] or 0)) or None,
+                     "carport_sqft": r["BuildingSecondaryCarport"] or None})
     return rows
 
 

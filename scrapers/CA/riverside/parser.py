@@ -32,10 +32,14 @@ def run(county):
                nullif(trim(DESIGN_TYPE), '') AS building_type, nullif(YEAR_BUILT, 0) AS year_built,
                nullif(NUMBER_OF_STORIES, 0) AS stories, nullif(LIVING_AREA, 0) AS living_area_sqft,
                nullif(BEDROOM_COUNT, 0) AS bedrooms, nullif(BATH_COUNT, 0) AS bathrooms,
-               nullif(trim(QUALITY_CODE), '') AS grade, nullif(GARAGE_SIZE, 0) AS garage_sqft, upper(trim(HAS_POOL)) AS pool
+               nullif(trim(QUALITY_CODE), '') AS grade, nullif(GARAGE_SIZE, 0) AS garage_sqft, upper(trim(HAS_POOL)) AS pool,
+               CASE WHEN coalesce(LIVING_AREA, 0) = 0 THEN nullif(ACTUAL_AREA, 0) END AS building_sqft,
+               CASE trim(CENTRAL_HEATING) WHEN 'Yes' THEN 'Central heating' WHEN 'No' THEN 'No central heating' END AS heating,
+               CASE trim(CENTRAL_COOLING) WHEN 'Yes' THEN 'Central A/C' WHEN 'No' THEN 'No central A/C' END AS cooling,
+               nullif(nullif(trim(ROOF_TYPE), ''), 'Unknown') AS roof_type, nullif(CARPORT_SIZE, 0) AS carport_sqft
         FROM {inv('property_char')} WHERE PIN IS NOT NULL ORDER BY apn, building_number""").fetchall()
     cols = ["apn", "building_number", "building_type", "year_built", "stories", "living_area_sqft", "bedrooms", "bathrooms",
-            "grade", "garage_sqft", "pool"]
+            "grade", "garage_sqft", "pool", "building_sqft", "heating", "cooling", "roof_type", "carport_sqft"]
     chars = [dict(zip(cols, r)) | {"county_fips": fips} for r in rows]
     for c in chars:
         c["pool"] = YES.get(c["pool"] or "")

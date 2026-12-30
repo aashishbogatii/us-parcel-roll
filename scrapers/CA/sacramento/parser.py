@@ -56,6 +56,7 @@ def buildings(apn, fips, chars):
     res, comm = (chars or {}).get("resChars"), (chars or {}).get("commChars")
     if res:
         lot = {"garage_sqft": number(res.get("GARAGE_AREA")), "garage_spaces": number(res.get("PARKING_SPACES")),
+               "carport_sqft": number(res.get("CARPORT_AREA")),
                "pool": res.get("POOL_YN") == "1"}    # parcel-level: on the first building only
         for i, b in enumerate(res.get("BuildingCharacteristics") or []):
             rows.append({"apn": apn, "county_fips": fips, "building_number": whole(b.get("HOME_INSTANCE")),
@@ -63,6 +64,7 @@ def buildings(apn, fips, chars):
                          "effective_year": whole(b.get("EFFECTIVE_YEAR_BUILT")),
                          "living_area_sqft": number(b.get("TOTAL_LIVING_SQ_FT")), "bedrooms": number(b.get("BEDROOM_COUNT")),
                          "bathrooms": number(b.get("TOTAL_BATH_COUNT")),
+                         "stories": number(b.get("FLOOR_LEVEL")),    # 1 / 2 / 3; other codes (CG, FB) -> empty
                          "finished_basement_sqft": number(b.get("FINISHED_BASEMENT_AREA")), **(lot if i == 0 else {})})
     if comm:
         rows.append({"apn": apn, "county_fips": fips, "building_number": 1, "building_type": "Commercial",
