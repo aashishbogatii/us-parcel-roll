@@ -1,16 +1,16 @@
 # Where each kind of data comes from (used) and every other source found. Documentation only; the code reads county.yaml.
 assessment:
   used:
+    - name: Assessor print view (Megabyte)
+      url: https://common1.mptsweb.com/mbap/sanjoaquin/asr/AsrPrint/{apn}
+      notes: roll values, exemptions, net value, situs address, buildings; shared Megabyte code
+  other:
     - name: Tax bill (Megabyte)
       url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=sanjoaquin&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
-      notes: values, exemptions, net taxable, tax; same server as Placer (mixes up parcels past ~6/s)
-  other:
+      notes: values, exemptions, net taxable, tax; used before the print view (Assessor comes first)
     - name: San Joaquin ArcGIS parcels
       url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
-      notes: VALUE_ROLL_YEAR + original 2026 roll values; fallback when no bill
-    - name: Assessor page (Megabyte)
-      url: https://common1.mptsweb.com/mbap/sanjoaquin/Asr/AsrMain/{apn}
-      notes: values, exemptions, last deed, characteristics; not tested (print view likely at /asr/AsrPrint/{apn})
+      notes: VALUE_ROLL_YEAR + original 2026 roll values; kept in inventory only
 
 parcels:
   used:
@@ -20,13 +20,16 @@ parcels:
 
 characteristics:
   used:
+    - name: Assessor print view (Megabyte)
+      url: https://common1.mptsweb.com/mbap/sanjoaquin/asr/AsrPrint/{apn}
+      notes: building type, year built, sqft, beds, baths, units, garage, fireplaces, pool
+  other:
     - name: San Joaquin ArcGIS parcels
       url: https://services2.arcgis.com/GQhSReJEO6f7tsvy/ArcGIS/rest/services/Parcels/FeatureServer/0
-      notes: year built, stories, beds, full / half baths, fireplace, living area, pool / spa, garage, quality class, units (not in the curated files yet)
-  other:
+      notes: year built, stories, beds, full / half baths, fireplace, living area, pool / spa, garage, quality class, units; county GIS, not used (Assessor first)
     - name: Assessor page (Megabyte)
       url: https://common1.mptsweb.com/mbap/sanjoaquin/Asr/AsrMain/{apn}
-      notes: not tested
+      notes: same data as the print view, in tabs
 
 sales:
   used: []
