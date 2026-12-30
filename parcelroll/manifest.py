@@ -19,6 +19,22 @@ def code_version(root):
         return {"commit": None, "dirty": None}
 
 
+def apn_problems(folder, files):
+    """APNs must be letters and digits only, and every file's APNs must be in parcels.parquet."""
+    if "parcels" not in files:
+        return []
+    path = lambda name: f"read_parquet('{(folder / f'{name}.parquet').as_posix()}', hive_partitioning=false)"
+    out = []
+    for name in files:
+        bad, orphan = duckdb.sql(f"""SELECT count(*) FILTER (NOT regexp_full_match(apn, '[0-9A-Za-z]+')),
+            count(*) FILTER (apn NOT IN (SELECT apn FROM {path('parcels')})) FROM {path(name)}""").fetchall()[0]
+        if bad:
+            out.append(f"{name}: {bad:,} APNs with characters other than letters and digits")
+        if orphan:
+            out.append(f"{name}: {orphan:,} APNs not in parcels")
+    return out
+
+
 def run(county, fields):
     """Write curated/.../manifest.json from the curated files, raw/.../scrape.json and the fields rows."""
     folder, problems = county.folder("curated"), []
@@ -27,6 +43,7 @@ def run(county, fields):
     for name, rows in files.items():
         if not rows:
             problems.append(f"{name} is empty")
+    problems += apn_problems(folder, files)
 
     scrape, path = None, county.raw_dir / "scrape.json"
     if path.exists():

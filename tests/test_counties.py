@@ -207,7 +207,10 @@ def test_alameda_parser():
     pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
     c.module("parser").run(c)
     p, a = read(c.curated("parcels")), read(c.curated("assessments"))
-    assert len(p) == len(a) == 1 and p[0]["apn"] == "15-1338-24" and p[0]["address"] == "1049 61ST ST OAKLAND 94608"
+    assert len(p) == len(a) == 1 and p[0]["apn"] == a[0]["apn"] == "015133802400" and p[0]["address"] == "1049 61ST ST OAKLAND 94608"
+    from scrapers.CA.alameda.parser import apn
+    assert (apn("87-9-39"), apn("87-93-9"), apn("483-10-12-1"), apn("99A-2610-43")) == (
+        "087000903900", "087009300900", "483001001201", "99A261004300")
     assert round(p[0]["lat"], 4) == 37.8441 and round(p[0]["lon"], 4) == -122.2814       # from Web Mercator
     assert p[0]["land_use_code"] == "1100" and p[0]["tax_rate_area"] == "17001"
     assert a[0]["total_assessed_value"] == 1559963 and a[0]["total_taxable_value"] == 1552963
@@ -716,6 +719,11 @@ def test_scrape_record_and_manifest(capsys):
     assert js.loads((c.folder("curated") / "manifest.json").read_text())["ready"] is False
     record(c, ["1", "2"])
     assert manifest.run(c, profile.run(c))["ready"] and "READY" in capsys.readouterr().out
+    schema.write(pa.Table.from_pylist([{"apn": "1-2", "county_fips": "06097"}], schema.ASSESSMENTS), schema.ASSESSMENTS,
+                 c.curated("assessments"))
+    m = manifest.run(c, profile.run(replace(c, cfg={**c.cfg, "fields": {"parcels": ["apn", "county_fips"],
+                                                                       "assessments": ["apn", "county_fips"]}})))
+    assert m["problems"] == ["assessments: 1 APNs with characters other than letters and digits", "assessments: 1 APNs not in parcels"]
 
 
 def test_megabyte_unique_buildings():
