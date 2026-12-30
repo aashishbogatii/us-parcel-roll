@@ -11,6 +11,7 @@ parcels:                        # San Joaquin County parcel layer (APN list, add
     apn: MPTS_ASMT_NUMBER
     address: MAILING_ADDRESS      # swapped in this layer: MAILING_ADDRESS is the property address, FULL_ADDRESS the mailing one
     address_if: SITUSTREET        # without a situs street MAILING_ADDRESS is only a city
+    land_use_code: USECODE
     land_use: DESCRIPTION
     tax_rate_area: TRA
     land: LAND_VALUE
@@ -27,4 +28,4 @@ fields:                          # columns this county provides (python -m parce
                 total_taxable_value]
   characteristics: [apn, apn_source, county_fips, address, building_number, year_built, living_area_sqft,
                     building_sqft, bedrooms, bathrooms, units, garage_sqft, fireplaces, pool]
-  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use, tax_rate_area]
+  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use_code, land_use, tax_rate_area]

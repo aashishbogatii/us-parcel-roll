@@ -18,4 +18,4 @@ fields:                          # columns this county provides (python -m parce
                 total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
   characteristics: [apn, apn_source, county_fips, address, building_number, building_type, year_built, living_area_sqft,
                     building_sqft, bedrooms, bathrooms, units, garage_sqft, fireplaces, pool]
-  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use, tax_rate_area]
+  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use_code, land_use, tax_rate_area]

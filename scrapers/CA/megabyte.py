@@ -1,5 +1,6 @@
 """Shared Megabyte (MPTS) county code: ArcGIS parcel list, Assessor print view per parcel, curated files."""
 
+import collections
 import html
 import json
 import re
@@ -56,10 +57,16 @@ def download_parcels(county):
     full = folder / "arcgis_parcels.parquet"
     pq.write_table(pa.Table.from_pylist(rows), full, compression="zstd")
     print(f"  {len(rows):,} rows -> {full}")
+    build_parcels(county)
 
+
+def build_parcels(county):
+    """arcgis_parcels.parquet -> parcels.parquet, one row per APN."""
+    folder = county.inventory_dir
+    full = folder / "arcgis_parcels.parquet"
     fields = county.get("parcels.fields")    # schema column: layer field; only apn is required
-    pick = lambda name, cast="": (f"nullif(trim(\"{fields[name]}\"), ''){cast} AS {name}" if name in fields
-                                  else f"NULL{cast} AS {name}")
+    value = lambda name, cast="::VARCHAR": f"nullif(trim(\"{fields[name]}\"), ''){cast}" if name in fields else f"NULL{cast}"
+    pick = lambda name, cast="::VARCHAR": f"{value(name, cast)} AS {name}"
     address = (f"regexp_replace(nullif(trim(\"{fields['address']}\"), ''), ' +', ' ', 'g')" if "address" in fields
                else "NULL")
     if "address_if" in fields:    # address only when this field (e.g. the situs street) is filled
@@ -67,21 +74,26 @@ def download_parcels(county):
     apn = f"replace(trim(\"{fields['apn']}\"), '-', '')"
     if "apn_suffix" in fields:    # APN stored as 9 digits + a separate 3-digit suffix; blank = 000
         apn += f" || coalesce(nullif(trim(\"{fields['apn_suffix']}\"), ''), '000')"
+    code = ", use.code AS land_use_code" if "land_use_code" in fields else ""    # only when the layer has the Assessor use codes
     out = folder / "parcels.parquet"
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial")
     con.execute(f"""
         COPY (
-            SELECT apn, any_value(address) AS address, any_value(ST_Y(pt)) AS lat, any_value(ST_X(pt)) AS lon,
-                   any_value(land_use) AS land_use, any_value(neighborhood) AS neighborhood,
-                   any_value(tax_rate_area) AS tax_rate_area, any_value(land) AS land, any_value(improvement) AS improvement
+            SELECT apn, address, lat, lon, use.name AS land_use{code}, neighborhood, tax_rate_area, land, improvement
             FROM (
-                SELECT {apn} AS apn, {address} AS address,
-                       ST_PointOnSurface(ST_GeomFromGeoJSON(geometry)) AS pt, {pick('land_use')}, {pick('neighborhood')},
-                       {pick('tax_rate_area')}, {pick('land', '::DOUBLE')}, {pick('improvement', '::DOUBLE')}
-                FROM read_parquet('{full.as_posix()}', hive_partitioning = false) WHERE nullif(trim("{fields['apn']}"), '') IS NOT NULL
+                SELECT apn, any_value(address) AS address, any_value(ST_Y(pt)) AS lat, any_value(ST_X(pt)) AS lon,
+                       any_value(use) FILTER (WHERE use.code IS NOT NULL OR use.name IS NOT NULL) AS use,
+                       any_value(neighborhood) AS neighborhood, any_value(tax_rate_area) AS tax_rate_area,
+                       any_value(land) AS land, any_value(improvement) AS improvement
+                FROM (
+                    SELECT {apn} AS apn, {address} AS address, ST_PointOnSurface(ST_GeomFromGeoJSON(geometry)) AS pt,
+                           {{'code': {value('land_use_code')}, 'name': {value('land_use')}}} AS use,
+                           {pick('neighborhood')}, {pick('tax_rate_area')}, {pick('land', '::DOUBLE')}, {pick('improvement', '::DOUBLE')}
+                    FROM read_parquet('{full.as_posix()}', hive_partitioning = false) WHERE nullif(trim("{fields['apn']}"), '') IS NOT NULL
+                )
+                GROUP BY apn
             )
-            GROUP BY apn
             ORDER BY apn
         ) TO '{out.as_posix()}' (FORMAT parquet)
     """)
@@ -214,21 +226,37 @@ def parse(county):
     fips = county.county_fips
     parcels = pq.read_table(county.inventory_dir / "parcels.parquet").to_pylist()
     raw = read_raw(county)
+    info_of = lambda apn: next((t for cap, t in raw.get(apn, []) if cap == "Property Information"), {})
+    has_codes = "land_use_code" in parcels[0] if parcels else False    # layer carries the Assessor use codes and names
+    codes = collections.defaultdict(collections.Counter)    # Assessor property type -> layer use code
+    for p in parcels if has_codes else []:
+        if p["land_use_code"] and info_of(p["apn"]).get("Property Type"):
+            codes[info_of(p["apn"])["Property Type"]][p["land_use_code"]] += 1
     out = {"parcels": [], "assessments": [], "characteristics": []}    # no sales: the page has the deed but no price
     for p in parcels:
         apn, page = p["apn"], raw.get(p["apn"], [])
-        info = next((t for cap, t in page if cap == "Property Information"), {})
+        info = info_of(apn)
         acres = number(info.get("Lot Size(Acres)"))
+        kind = info.get("Property Type") or None
+        if has_codes and p["land_use_code"]:
+            use_code, use = p["land_use_code"], p["land_use"]
+        elif has_codes:    # blank in the layer: Assessor property type, code of the same type elsewhere in the layer
+            use_code, use = codes[kind].most_common(1)[0][0] if codes.get(kind) else None, kind
+        else:
+            use_code, use = None, kind
         out["parcels"].append({
             "apn": apn, "apn_source": info.get("Assessor Parcel Number(APN)"), "county_fips": fips,
             "address": situs(info, p.get("address")), "lat": p.get("lat"), "lon": p.get("lon"),
             "lot_sqft": number(info.get("Lot Size(SqFt)")) or (round(acres * 43560) if acres else None),
-            "land_use": info.get("Property Type") or p.get("land_use"),
+            "land_use_code": use_code, "land_use": use,
             "tax_rate_area": info.get("Tax Rate Area(TRA)") or p.get("tax_rate_area"), "neighborhood": p.get("neighborhood")})
         value = assessment(apn, fips, page)    # ArcGIS land / improvement stay in parcels.parquet only
         out["assessments"].append(value)
         out["characteristics"] += buildings(apn, fips, page, improved=(value.get("improvement_assessed_value") or 0) > 0)
     for name, s in (("parcels", schema.PARCELS), ("assessments", schema.ASSESSMENTS),
                     ("characteristics", schema.CHARACTERISTICS)):
+        if name == "characteristics" and not out[name]:    # county shows no building section (Yolo)
+            county.curated(name).unlink(missing_ok=True)
+            continue
         schema.write(pa.Table.from_pylist(out[name], s), s, county.curated(name))
     print(f"  {len(parcels):,} parcels, {len(raw):,} with an Assessor page")

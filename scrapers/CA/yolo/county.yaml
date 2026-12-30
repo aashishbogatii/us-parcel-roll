@@ -1,0 +1,22 @@
+state: CA
+county: yolo
+county_name: Yolo County
+county_fips: "06113"
+year: 2026
+
+parcels:                        # Yolo County GIS public parcel layer
+  source_url: https://gis.yolocounty.gov/ext/rest/services/Public/Parcels_Public/FeatureServer/0
+  concurrency: 4
+  fields:                       # schema column: layer field
+    apn: MPTS_ASMT_NUMBER
+    address: Situs_Address
+    land_use_code: LU_LandUseCode
+    land_use: LU_Descr
+    tax_rate_area: Roll_TRA
+    land: Roll_Land
+    improvement: Roll_Structure
+
+megabyte: yolo                  # Assessor print view common1.mptsweb.com/mbap/yolo/asr/AsrPrint/<apn>
+
+scrape:
+  rate: 5                       # requests/s; Megabyte Assessor pages sustain ~6/s per county

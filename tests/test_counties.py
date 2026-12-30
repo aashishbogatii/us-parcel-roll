@@ -334,8 +334,11 @@ def test_placer_parser():
     c = get_county("CA/placer")
     pq.write_table(pa.Table.from_pylist([
         {"apn": "045600024000", "address": "1 TEST ST ROSEVILLE CA 95678", "lat": 38.7, "lon": -121.3, "taxable": True,
-         "land": 260100.0, "improvement": 806310.0},
-        {"apn": "017410073000", "address": None, "lat": 38.8, "lon": -121.2, "taxable": False, "land": 0.0, "improvement": 0.0},    # common area
+         "land_use_code": "01", "land_use": "SINGLE FAM RES, HALF PLEX", "land": 260100.0, "improvement": 806310.0},
+        {"apn": "017410073000", "address": None, "lat": 38.8, "lon": -121.2, "taxable": False,    # common area
+         "land_use_code": None, "land_use": None, "land": 0.0, "improvement": 0.0},
+        {"apn": "045600025000", "address": None, "lat": 38.7, "lon": -121.3, "taxable": True,    # blank use in the layer
+         "land_use_code": None, "land_use": None, "land": 0.0, "improvement": 0.0},
     ]), c.inventory_dir / "parcels.parquet")
     pq.write_table(pa.Table.from_pylist([
         {"Asmt": "045600024000", "LandValue": 260100, "Structure": 806310},
@@ -357,7 +360,8 @@ def test_placer_parser():
                                              ("FirePlaces", "1 "), ("Pools", "")]))
     db = sqlite3.connect(c.raw_dir / "raw.db")
     db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
-    db.execute("INSERT INTO raw VALUES ('045600024000', 'ok', ?, '')", (zlib.compress(page.encode()),))
+    for apn in ("045600024000", "045600025000"):
+        db.execute("INSERT INTO raw VALUES (?, 'ok', ?, '')", (apn, zlib.compress(page.encode())))
     db.commit()
     db.close()
     c.module("parser").run(c)
@@ -368,14 +372,17 @@ def test_placer_parser():
     assert b["land_assessed_value"] is None and b["homeowner_exemption"] is None    # no page: no ArcGIS fallback
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     assert p["045600024000"]["address"] == "1 TEST ST ROSEVILLE CA 95678" and p["017410073000"]["lat"] == 38.8
-    assert (p["045600024000"]["lot_sqft"], p["045600024000"]["land_use"], p["045600024000"]["tax_rate_area"]) == (21883, "SINGLE FAM RES", "001054")
+    assert (p["045600024000"]["lot_sqft"], p["045600024000"]["tax_rate_area"]) == (21883, "001054")
+    assert (p["045600024000"]["land_use_code"], p["045600024000"]["land_use"]) == ("01", "SINGLE FAM RES, HALF PLEX")    # layer pair
+    assert (p["045600025000"]["land_use_code"], p["045600025000"]["land_use"]) == ("01", "SINGLE FAM RES")    # Assessor type
+    assert (p["017410073000"]["land_use_code"], p["017410073000"]["land_use"]) == (None, None)
     h = read(c.curated("characteristics"))[0]
     assert (h["living_area_sqft"], h["bathrooms"], h["year_built"], h["garage_sqft"], h["fireplaces"], h["pool"]) == (984, 2.5, 1972, 400, 1, False)
     assert not c.curated("sales").exists()    # deeds have no price
 
 
 def test_megabyte_counties_use_shared_code():
-    for name in ("CA/placer", "CA/el_dorado", "CA/san_joaquin", "CA/tulare"):
+    for name in ("CA/placer", "CA/el_dorado", "CA/san_joaquin", "CA/tulare", "CA/yolo"):
         c = get_county(name)
         assert c.get("megabyte") and c.module("scraper").run.__module__ == "scrapers.CA.megabyte"
         assert c.module("parser").run.__module__ == "scrapers.CA.megabyte"

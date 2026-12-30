@@ -54,7 +54,13 @@ def run(county):
     full = folder / "public_parcels.parquet"
     pq.write_table(pa.Table.from_pylist(rows, schema), full, compression="zstd")
     print(f"  {len(rows):,} parcels -> {full}")
+    build(county)
 
+
+def build(county):
+    """public_parcels.parquet -> parcels.parquet, one row per assessment."""
+    folder = county.inventory_dir
+    full = folder / "public_parcels.parquet"
     out = folder / "parcels.parquet"
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial")
@@ -62,6 +68,7 @@ def run(county):
         COPY (
             SELECT Asmt AS apn, nullif(trim(SitusAddressFull), '') AS address,
                    ST_Y(pt) AS lat, ST_X(pt) AS lon, TaxableX = 1 AS taxable,
+                   nullif(trim(UseCode), '') AS land_use_code, nullif(trim(UseCodeName), '') AS land_use,
                    LandValue::DOUBLE AS land, Structure::DOUBLE AS improvement    -- fallback when there is no page
             FROM (SELECT *, ST_PointOnSurface(ST_GeomFromGeoJSON(geometry)) AS pt
                   FROM '{full.as_posix()}' WHERE Asmt IS NOT NULL)

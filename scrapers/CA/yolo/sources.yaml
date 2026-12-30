@@ -1,0 +1,50 @@
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
+assessment:
+  used:
+    - name: Assessor print view (Megabyte)
+      url: https://common1.mptsweb.com/mbap/yolo/asr/AsrPrint/{apn}
+      notes: current roll, no year on the page; land, structure, fixtures, growing, PP, MH, HOX, other exemptions, net
+  other:
+    - name: Yolo County GIS public parcel layer
+      url: https://gis.yolocounty.gov/ext/rest/services/Public/Parcels_Public/FeatureServer/0
+      notes: Roll_Land / Roll_Structure, no roll year
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=yolo&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: values + total tax; not collected
+
+parcels:
+  used:
+    - name: Yolo County GIS public parcel layer
+      url: https://gis.yolocounty.gov/ext/rest/services/Public/Parcels_Public/FeatureServer/0
+      notes: 66,213 rows (some APNs span several polygons); MPTS_ASMT_NUMBER (12 digits, always filled), situs, city, land use, TRA, acres
+    - name: Assessor print view
+      url: https://common1.mptsweb.com/mbap/yolo/asr/AsrPrint/{apn}
+      notes: situs, property type, lot size (acres or sq ft), TRA
+
+characteristics:
+  other:
+    - name: Assessor print view / detail page
+      url: https://common1.mptsweb.com/mbap/yolo/Asr/AsrMain/{apn}
+      notes: only Property Information and Roll Values tabs; no building section
+    - name: Assessor residential characteristics
+      url: https://ace.yolocounty.gov/191/Whats-Available
+      notes: year built, square footage; fee per request
+    - name: ParcelQuest Lite / ParcelQuest
+      notes: third-party, linked from the Assessor References page; Lite is a free per-parcel lookup, full version paid
+    - name: Yolo County GIS Building Outlines
+      url: https://gis.yolocounty.gov/ext/rest/services/Public/Infrastructure_Public/FeatureServer/3
+      notes: 68,505 footprints; SqFt is the polygon area, no APN, Building_Type on 1,046 rows; not Assessor data
+    - name: City parcel layers on ArcGIS Online (Davis, Woodland, county-owned)
+      notes: copies of the county parcel layer (Roll_Land, Roll_Struc, situs); no building fields
+
+sales:
+  other:
+    - name: Assessor print view (current deed)
+      url: https://common1.mptsweb.com/mbap/yolo/asr/AsrPrint/{apn}
+      notes: current document number + date; no price
+    - name: Clerk-Recorder Self-Service (Tyler)
+      url: https://yolocountyca-web.tylerhost.net/web/
+      notes: recorded document index behind a terms page (not accepted, not checked further); copies are purchased
+    - name: Assessor public counter / phone
+      url: https://ace.yolocounty.gov/191/Whats-Available
+      notes: ownership and last recorded document by phone, three parcels per call

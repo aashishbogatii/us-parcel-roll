@@ -10,6 +10,7 @@ parcels:                        # El Dorado County GIS parcel layer (owner edcgi
   fields:                       # schema column: layer field
     apn: PRCL_12DIGIT
     address: PRCL_ADDR
+    land_use_code: USE_CD_PRI
     land_use: USE_CD_LITPRI
     neighborhood: NEIGHBORHOOD_CODE
     tax_rate_area: TRA_PRI
@@ -26,4 +27,4 @@ fields:                          # columns this county provides (python -m parce
                 total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
   characteristics: [apn, apn_source, county_fips, address, building_number, year_built, living_area_sqft, building_sqft, bedrooms,
                     bathrooms, units, garage_sqft, fireplaces, pool]
-  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use, tax_rate_area, neighborhood]
+  parcels: [apn, apn_source, county_fips, address, lat, lon, lot_sqft, land_use_code, land_use, tax_rate_area, neighborhood]
