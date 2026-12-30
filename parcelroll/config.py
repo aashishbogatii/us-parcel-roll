@@ -18,7 +18,7 @@ CURATED_SCHEMA = pa.schema(
     + [(name, pa.float64()) for name in (
         "land_assessed_value", "improvement_assessed_value", "other_assessed_value", "total_assessed_value",
         "land_market_value", "improvement_market_value", "total_market_value",
-        "homeowner_exemption", "home_improvement_exemption", "other_exemption", "total_taxable_value", "total_tax")])
+        "homeowner_exemption", "home_improvement_exemption", "other_exemption", "total_taxable_value")])
 
 
 def load_env():

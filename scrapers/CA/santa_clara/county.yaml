@@ -8,12 +8,12 @@ parcels:
   source_url: https://maps.santaclaracounty.gov/server/rest/services/property/SCCProperty/MapServer/0
   concurrency: 4
 
-roll_url: https://santaclaracounty.telleronline.net/api/public-portal    # TellerOnline; 403 from our normal IP, works via VPN
+roll_url: https://services6.arcgis.com/BRNxRvKPYa4vNEI7/arcgis/rest/services/PCLS_AIMS_RY2020/FeatureServer/1    # Assessor AIMS roll (RY 2026)
 
 scrape:
-  rate: 12                      # req/s; 50 threads ~12-17/s ok; 100 threads gave HTTP 500s. Needs a US VPN
+  concurrency: 4                # parallel page requests (2,000 rows each)
 
 fields:                          # columns this county provides (python -m parcelroll declare)
   assessments: [apn, county_fips, land_assessed_value, improvement_assessed_value, other_assessed_value,
-                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value, total_tax]
+                total_assessed_value, homeowner_exemption, other_exemption, total_taxable_value]
   parcels: [apn, county_fips, address, lat, lon, tax_rate_area]

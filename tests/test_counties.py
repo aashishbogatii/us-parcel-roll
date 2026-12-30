@@ -62,7 +62,7 @@ def test_los_angeles_parser():
 
     a = read(c.curated("assessments"))
     assert len(a) == 1 and a[0]["total_assessed_value"] == 150 and a[0]["homeowner_exemption"] == 7
-    assert a[0]["other_exemption"] == 3 and a[0]["total_taxable_value"] == 140 and a[0]["total_tax"] is None
+    assert a[0]["other_exemption"] == 3 and a[0]["total_taxable_value"] == 140
     p = read(c.curated("parcels"))[0]
     assert (p["address"], p["lat"], p["lot_sqft"], p["zoning"], p["land_use"]) == ("1 MAIN ST", 34.0, 8960, "LARE9", "Single Family Residence")
     home, office = read(c.curated("characteristics"))
@@ -92,7 +92,7 @@ def test_orange_parser():
     out = read(c.curated("assessments"))[0]
     assert out["total_assessed_value"] == 557560
     assert out["homeowner_exemption"] == 7000 and out["other_exemption"] == 0
-    assert out["total_taxable_value"] == 550560 and out["total_tax"] is None
+    assert out["total_taxable_value"] == 550560
 
 
 def test_template_has_run():
@@ -262,7 +262,7 @@ def test_san_diego_parser():
     assert len(out) == 3 and a["total_assessed_value"] == 153676 and a["other_assessed_value"] == 0
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 146676
     assert vet["homeowner_exemption"] == 0 and vet["other_exemption"] == 180671 and vet["total_taxable_value"] == 737796
-    assert none["total_assessed_value"] == 0 and none["homeowner_exemption"] is None and none["total_tax"] is None
+    assert none["total_assessed_value"] == 0 and none["homeowner_exemption"] is None
 
 
 def test_riverside_parser():
@@ -324,7 +324,7 @@ def test_riverside_parser():
     a, b = out["320233005"], out["673131025"]
     assert a["land_assessed_value"] == 65512 and a["improvement_assessed_value"] == 110111 and a["total_assessed_value"] == 175623
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 1000 and a["total_taxable_value"] == 167623
-    assert a["total_tax"] is None and b["land_assessed_value"] is None and b["total_taxable_value"] is None
+    assert b["land_assessed_value"] is None and b["total_taxable_value"] is None
 
 
 def test_placer_parser():
@@ -362,7 +362,6 @@ def test_placer_parser():
     a, b = out["045600024000"], out["017410073000"]
     assert a["land_assessed_value"] == 260100 and a["improvement_assessed_value"] == 806310 and a["total_assessed_value"] == 1066410
     assert a["homeowner_exemption"] == 7000 and a["other_exemption"] == 0 and a["total_taxable_value"] == 1059410
-    assert a["total_tax"] is None    # no tax bill
     assert b["land_assessed_value"] is None and b["homeowner_exemption"] is None    # no page: no ArcGIS fallback
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     assert p["045600024000"]["address"] == "1 TEST ST ROSEVILLE CA 95678" and p["017410073000"]["lat"] == 38.8
@@ -380,37 +379,35 @@ def test_megabyte_counties_use_shared_code():
 
 
 def test_santa_clara_parser():
+    """Assessor roll layer -> assessments; Assessor situs first, county parcel layer for lat/lon and missing addresses."""
     c = get_county("CA/santa_clara")
     pq.write_table(pa.Table.from_pylist([
         {"apn": "27715017", "address": "382 RICHMOND AV SAN JOSE CA 95128", "lat": 37.32, "lon": -121.92},
-        {"apn": "00101001", "address": None, "lat": 37.4, "lon": -122.1},    # no bill
+        {"apn": "00101001", "address": "1 OLD ST PALO ALTO CA", "lat": 37.4, "lon": -122.1},    # not on the roll
     ]), c.inventory_dir / "parcels.parquet")
-    pq.write_table(pa.Table.from_pylist([{"APN": "27715017", "TAX_RATE_AREA": 17010}, {"APN": "00101001", "TAX_RATE_AREA": None}]),
+    pq.write_table(pa.Table.from_pylist([{"APN": "27715017", "TAX_RATE_AREA": 17010}, {"APN": "00101001", "TAX_RATE_AREA": 9001}]),
                    c.inventory_dir / "arcgis_parcels.parquet")
-    rows = [["Land", "$780,861.00", "", ""], ["Improvements", "$373,695.00", "", ""],    # real bill, 277-15-017, 2026-27
-            ["Personal Property", "$0.00", "", ""], ["Less Home Owner's Exemption", "$7,000.00", "", ""],
-            ["Other Exemption", "$0.00", "", ""],
-            ["Total Land and Improvements (Details Below)", "$1,154,556.00", "0.0037%", "$42.71"],
-            ["Total Land, Improvements, Personal Property (Details Below)", "$1,147,556.00", "1.2870%", "$14,768.99"],
-            ["Special Assessments (Details Below)", "", "", "$1,281.10"], ["Rounding Adjustment", "", "", "$0.00"],
-            ["Total Taxes", "", "", "$16,092.80"]]
-    popup = json.dumps({"popupData": json.dumps({"popupDataTables": [{"header": None, "rows": rows}]})})
-    items = [{"title": "APN: 277-15-017 - 2026/2027 Annual Tax Bill - Installment 1",
-              "details": [{"description": "_heading2__popup_View Bill Detail", "value": popup}]}]
-    db = sqlite3.connect(c.raw_dir / "raw.db")
-    db.execute("CREATE TABLE raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
-    db.execute("INSERT INTO raw VALUES ('27715017', 'ok', ?, '')", (zlib.compress(json.dumps(items).encode()),))
-    db.commit()
-    db.close()
+    roll = dict.fromkeys(["APN", "FEATURE", "TRA", "LAND", "IMPROV", "FIXED_EQ", "STRUCTURE", "PERS_PROP", "HO_EX_VAL", "EXVAL_2",
+                          "HOUSE_NUM", "HOUSE_SUFF", "ST_DIR", "ST_NAME", "ST_TYP", "UNIT_NUM", "CITY", "SITUS_ZIP"])
+    pq.write_table(pa.Table.from_pylist([
+        {**roll, "APN": "27715017", "FEATURE": "PAR", "TRA": 17010, "LAND": 780861, "IMPROV": 373695, "FIXED_EQ": 0,    # real 2026 roll
+         "STRUCTURE": 0, "PERS_PROP": 0, "HO_EX_VAL": 7000, "EXVAL_2": 0, "HOUSE_NUM": 382, "HOUSE_SUFF": "    ", "ST_DIR": "  ",
+         "ST_NAME": "RICHMOND              ", "ST_TYP": "AV", "UNIT_NUM": "            ", "CITY": "SAN JOSE       ", "SITUS_ZIP": "95128"},
+        {**roll, "APN": "14205061", "FEATURE": "OVERFL PAR", "TRA": 93030, "LAND": 20, "IMPROV": 65973686, "FIXED_EQ": 0,
+         "STRUCTURE": 0, "PERS_PROP": 0, "HO_EX_VAL": 0, "EXVAL_2": 65973706, "HOUSE_NUM": 0},    # fully exempt, no situs
+        {**roll, "APN": "", "FEATURE": "COM"}]), c.raw_dir / "raw.parquet")    # common area: no APN
     c.module("parser").run(c)
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    assert set(p) == {"27715017", "00101001", "14205061"}
     assert p["27715017"]["address"] == "382 RICHMOND AV SAN JOSE CA 95128" and p["27715017"]["tax_rate_area"] == "17010"
-    assert p["00101001"]["lat"] == 37.4 and p["00101001"]["tax_rate_area"] is None
+    assert p["00101001"]["address"] == "1 OLD ST PALO ALTO CA" and p["00101001"]["tax_rate_area"] == "9001"
+    assert p["14205061"]["address"] is None and p["14205061"]["lat"] is None and p["14205061"]["tax_rate_area"] == "93030"
     out = {r["apn"]: r for r in read(c.curated("assessments"))}
-    a, b = out["27715017"], out["00101001"]
+    a, x = out["27715017"], out["14205061"]
+    assert set(out) == {"27715017", "14205061"} and "total_tax" not in a
     assert a["land_assessed_value"] == 780861 and a["improvement_assessed_value"] == 373695 and a["total_assessed_value"] == 1154556
-    assert a["homeowner_exemption"] == 7000 and a["total_taxable_value"] == 1147556 and a["total_tax"] == 16092.80
-    assert b["land_assessed_value"] is None
+    assert a["homeowner_exemption"] == 7000 and a["total_taxable_value"] == 1147556
+    assert x["other_exemption"] == 65973706 and x["total_taxable_value"] == 0
 
 
 def test_scrape_parcels(monkeypatch, capsys):

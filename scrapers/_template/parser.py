@@ -30,6 +30,5 @@ def run(county):
             "improvement_assessed_value": improvement,
             "total_assessed_value": (land or 0) + (improvement or 0),
             "homeowner_exemption": money(page.get("Homeowners Exemption")),
-            "total_tax": money(page.get("Total Tax")),
         })
     pq.write_table(pa.Table.from_pylist(rows, CURATED_SCHEMA), county.curated_file)

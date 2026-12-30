@@ -29,7 +29,7 @@ ASSESSMENTS = pa.schema([("apn", S), ("county_fips", S)] + [(name, F) for name i
     "land_assessed_value", "improvement_assessed_value", "other_assessed_value", "total_assessed_value",
     "land_market_value", "improvement_market_value", "total_market_value",
     "homeowner_exemption", "home_improvement_exemption", "other_exemption",
-    "total_taxable_value", "total_tax")])
+    "total_taxable_value")])
 
 ASSESSMENT_STAGES = ("mailed", "certified", "final")    # file suffix: assessments_<stage>.parquet
 
