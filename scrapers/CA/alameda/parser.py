@@ -40,7 +40,7 @@ def lat_lon(x, y):
 
 def parcel(r, county):
     lat, lon = lat_lon(r["CENTROID_X"], r["CENTROID_Y"])
-    return {"apn": apn(r["APN"]), "county_fips": county.county_fips, "address": (r["SitusAddress"] or "").strip() or None,
+    return {"apn": apn(r["APN"]), "apn_source": r["APN"].strip(), "county_fips": county.county_fips, "address": (r["SitusAddress"] or "").strip() or None,
             "lat": lat, "lon": lon, "land_use_code": (r["UseCode"] or "").strip() or None,
             "tax_rate_area": (r["TRAPrimary"] or "").strip() or None}
 

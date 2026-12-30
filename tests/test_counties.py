@@ -715,7 +715,7 @@ def test_scrape_record_and_manifest(capsys):
     schema.write(pa.Table.from_pylist([{"apn": "1", "county_fips": "06097"}], schema.PARCELS), schema.PARCELS, c.curated("parcels"))
     m = manifest.run(c, profile.run(c))
     assert not m["ready"] and m["problems"] == ["scrape 50.0% complete (2 of 4 parcels not fetched; need 99.0%)"]
-    assert m["files"] == {"parcels": 1} and m["fields"] == {"not_provided": 9, "ok": 2} and "commit" in m["code"]
+    assert m["files"] == {"parcels": 1} and m["fields"] == {"not_provided": 10, "ok": 2} and "commit" in m["code"]
     assert js.loads((c.folder("curated") / "manifest.json").read_text())["ready"] is False
     record(c, ["1", "2"])
     assert manifest.run(c, profile.run(c))["ready"] and "READY" in capsys.readouterr().out
@@ -738,3 +738,21 @@ def test_megabyte_unique_buildings():
     assert unique_buildings([stub], improved=True)[0]["fireplaces"] is None
     two = unique_buildings([row(1, year_built=1900), row(1, year_built=1940)])
     assert [(r["building_number"], r["year_built"]) for r in two] == [(1, 1900), (1, 1940)]    # Assessor numbers kept
+
+
+def test_copy_parcel_columns():
+    """apn_source and address come from parcels in every file; apn_source defaults to apn."""
+    from parcelroll import schema
+    from parcelroll.cli import copy_parcel_columns
+    c = get_county("CA/alameda")
+    schema.write(pa.Table.from_pylist([{"apn": "087000903900", "apn_source": "87-9-39", "address": "1 MAIN ST"},
+                                       {"apn": "087009300900", "address": None}], schema.PARCELS), schema.PARCELS, c.curated("parcels"))
+    schema.write(pa.Table.from_pylist([{"apn": "087009300900", "total_assessed_value": 2.0},
+                                       {"apn": "087000903900", "total_assessed_value": 1.0, "address": "stale"}], schema.ASSESSMENTS),
+                 schema.ASSESSMENTS, c.curated("assessments"))
+    copy_parcel_columns(c)
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    a = read(c.curated("assessments"))
+    assert p["087009300900"]["apn_source"] == "087009300900" and p["087000903900"]["apn_source"] == "87-9-39"
+    assert [(r["apn"], r["apn_source"], r["address"], r["total_assessed_value"]) for r in a] == [
+        ("087009300900", "087009300900", None, 2.0), ("087000903900", "87-9-39", "1 MAIN ST", 1.0)]    # row order kept

@@ -7,7 +7,7 @@ import argparse
 
 import duckdb
 
-from parcelroll import manifest, profile
+from parcelroll import manifest, profile, schema
 from parcelroll.config import get_county, load_env
 
 
@@ -45,8 +45,28 @@ def main(argv=None):
 def parse(county):
     county.module("parser").run(county)
     if county.curated("parcels").exists():    # the only curated file with lat / lon
+        copy_parcel_columns(county)
         sort_by_location(county.curated("parcels"))
     check(county)
+
+
+def copy_parcel_columns(county):
+    """Fill apn_source (default: apn) in parcels, then copy apn_source and address from parcels into the other files."""
+    con, parcels = duckdb.connect(), county.curated("parcels")
+    read = lambda path: f"read_parquet('{path.as_posix()}', hive_partitioning=false)"
+    schema.write(con.sql(f"SELECT * REPLACE (coalesce(apn_source, apn) AS apn_source) FROM {read(parcels)}").to_arrow_table(),
+                 schema.PARCELS, parcels)
+    targets = {"assessments": schema.ASSESSMENTS, "characteristics": schema.CHARACTERISTICS, "sales": schema.SALES}
+    for path in sorted(county.folder("curated").glob("*.parquet")):
+        target = targets.get("assessments" if path.stem.startswith("assessments") else path.stem)
+        if target is None:
+            continue
+        table = con.sql(f"""
+            SELECT f.* EXCLUDE (_row) REPLACE (coalesce(p.apn_source, f.apn) AS apn_source, p.address AS address)
+            FROM (SELECT *, row_number() OVER () AS _row FROM {read(path)}) f
+            LEFT JOIN (SELECT apn, apn_source, address FROM {read(parcels)}) p USING (apn)
+            ORDER BY f._row""").to_arrow_table()
+        schema.write(table, target, path)
 
 
 def check(county):

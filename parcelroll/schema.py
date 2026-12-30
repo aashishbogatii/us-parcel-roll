@@ -6,7 +6,9 @@ import pyarrow.parquet as pq
 S, F, I, B = pa.string(), pa.float64(), pa.int64(), pa.bool_()
 
 PARCELS = pa.schema([
-    ("apn", S), ("county_fips", S), ("address", S), ("lat", F), ("lon", F),
+    ("apn", S),                               # normalized: letters and digits, fixed width per county
+    ("apn_source", S),                        # APN as written by the source
+    ("county_fips", S), ("address", S), ("lat", F), ("lon", F),
     ("lot_sqft", F),
     ("land_use_code", S), ("land_use", S),    # the county's use or class code and its description
     ("zoning", S),
@@ -14,7 +16,8 @@ PARCELS = pa.schema([
     ("neighborhood", S),                      # assessor's neighborhood code
 ])
 
-ASSESSMENTS = pa.schema([("apn", S), ("county_fips", S)] + [(name, F) for name in (
+# apn_source and address in assessments, characteristics and sales are copied from parcels by apn.
+ASSESSMENTS = pa.schema([("apn", S), ("apn_source", S), ("county_fips", S), ("address", S)] + [(name, F) for name in (
     "land_assessed_value", "improvement_assessed_value", "other_assessed_value", "total_assessed_value",
     "land_market_value", "improvement_market_value", "total_market_value",
     "homeowner_exemption", "home_improvement_exemption", "other_exemption",
@@ -23,7 +26,7 @@ ASSESSMENTS = pa.schema([("apn", S), ("county_fips", S)] + [(name, F) for name i
 ASSESSMENT_STAGES = ("mailed", "certified", "final")    # file suffix: assessments_<stage>.parquet
 
 CHARACTERISTICS = pa.schema([
-    ("apn", S), ("county_fips", S),
+    ("apn", S), ("apn_source", S), ("county_fips", S), ("address", S),
     ("building_number", I), ("building_type", S),
     ("year_built", I), ("effective_year", I),
     ("living_area_sqft", F),                                  # finished living area (homes)
@@ -38,7 +41,7 @@ CHARACTERISTICS = pa.schema([
 ])
 
 SALES = pa.schema([
-    ("apn", S), ("county_fips", S),
+    ("apn", S), ("apn_source", S), ("county_fips", S), ("address", S),
     ("sale_date", pa.date32()),
     ("sale_price", F),          # price of the whole deal, repeated on each parcel of a multi-parcel sale
     ("document_number", S),     # recorded deed number: the same on every parcel of one deal
