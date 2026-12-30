@@ -166,7 +166,7 @@ def assessment(apn, fips, page):
 HOME_TYPE = re.compile(r"RESID|HOME|SINGLE FAMILY|CONDO|TOWNHOUSE|DUPLEX|TRIPLEX|\(RES\)|\(R/A\)")
 
 
-def buildings(apn, fips, page):
+def buildings(apn, fips, page, improved=False):
     rows = []
     info = next((t for cap, t in page if cap == "Property Information"), {})
     home_parcel = bool(HOME_TYPE.search(info.get("Property Type", "").upper())) and "PARK" not in info.get("Property Type", "").upper()
@@ -186,19 +186,19 @@ def buildings(apn, fips, page):
                      "units": whole("Number of units"), "garage_sqft": number(b.get("Garage Size")) or None,
                      "fireplaces": int(number(b.get("FirePlaces")) or 0) if b.get("FirePlaces") else None,
                      "pool": b.get("Pools", "").upper() not in ("", "0", "N", "NO") if "Pools" in b else None})
-    return unique_buildings(rows)
+    return unique_buildings(rows, improved)
 
 
-def unique_buildings(rows):
-    """Drop empty and repeated building tables; number by page order when sequence numbers collide."""
+def unique_buildings(rows, improved=False):
+    """Building tables with data, plus numbered empty tables on improved parcels; exact repeats dropped."""
     facts = ("building_type", "year_built", "living_area_sqft", "building_sqft", "bedrooms", "bathrooms", "units", "garage_sqft")
-    rows = [r for r in rows if any(r[k] is not None for k in facts) or r["fireplaces"] or r["pool"]]
-    rows = list({tuple(r.items()): r for r in rows}.values())
-    numbers = [r["building_number"] for r in rows]
-    if None in numbers or len(set(numbers)) < len(numbers):
-        for i, r in enumerate(rows, 1):
-            r["building_number"] = i
-    return rows
+    kept = []
+    for r in rows:
+        if any(r[k] is not None for k in facts) or r["fireplaces"] or r["pool"]:
+            kept.append(r)
+        elif improved and r["building_number"]:    # building on record without details; blank template tables have no number
+            kept.append(r | {"fireplaces": None, "pool": None})
+    return list({tuple(r.items()): r for r in kept}.values())
 
 
 def situs(info, gis_address):
@@ -224,8 +224,9 @@ def parse(county):
             "lot_sqft": number(info.get("Lot Size(SqFt)")) or (round(acres * 43560) if acres else None),
             "land_use": info.get("Property Type") or p.get("land_use"),
             "tax_rate_area": info.get("Tax Rate Area(TRA)") or p.get("tax_rate_area"), "neighborhood": p.get("neighborhood")})
-        out["assessments"].append(assessment(apn, fips, page))    # ArcGIS land / improvement stay in parcels.parquet only
-        out["characteristics"] += buildings(apn, fips, page)
+        value = assessment(apn, fips, page)    # ArcGIS land / improvement stay in parcels.parquet only
+        out["assessments"].append(value)
+        out["characteristics"] += buildings(apn, fips, page, improved=(value.get("improvement_assessed_value") or 0) > 0)
     for name, s in (("parcels", schema.PARCELS), ("assessments", schema.ASSESSMENTS),
                     ("characteristics", schema.CHARACTERISTICS)):
         schema.write(pa.Table.from_pylist(out[name], s), s, county.curated(name))

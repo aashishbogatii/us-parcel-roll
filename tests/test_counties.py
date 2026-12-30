@@ -719,13 +719,14 @@ def test_scrape_record_and_manifest(capsys):
 
 
 def test_megabyte_unique_buildings():
-    """Empty and repeated building tables are dropped; colliding sequence numbers follow page order."""
+    """Tables with data are kept; numbered empty tables only on improved parcels; blank tables and exact repeats dropped."""
     from scrapers.CA.megabyte import unique_buildings
     row = lambda n, **kw: {"apn": "1", "county_fips": "06061", "building_number": n, "building_type": None, "year_built": None,
                            "living_area_sqft": None, "building_sqft": None, "bedrooms": None, "bathrooms": None, "units": None,
-                           "garage_sqft": None, "fireplaces": None, "pool": None, **kw}
-    home, empty = row(1, year_built=1936, living_area_sqft=1856.0), row(None)
-    assert unique_buildings([home, empty, dict(home)]) == [home]
-    out = unique_buildings([row(1, year_built=1900), row(1, year_built=1940), row(2, year_built=1950)])
-    assert [(r["building_number"], r["year_built"]) for r in out] == [(1, 1900), (2, 1940), (3, 1950)]
-    assert [r["building_number"] for r in unique_buildings([row(1, units=1), row(2, units=2)])] == [1, 2]
+                           "garage_sqft": None, "fireplaces": 0, "pool": False, **kw}
+    home, blank, stub = row(1, year_built=1936, living_area_sqft=1856.0), row(None), row(2)
+    assert unique_buildings([home, blank, dict(home), stub]) == [home]
+    assert [r["building_number"] for r in unique_buildings([home, blank, stub], improved=True)] == [1, 2]
+    assert unique_buildings([stub], improved=True)[0]["fireplaces"] is None
+    two = unique_buildings([row(1, year_built=1900), row(1, year_built=1940)])
+    assert [(r["building_number"], r["year_built"]) for r in two] == [(1, 1900), (1, 1940)]    # Assessor numbers kept
