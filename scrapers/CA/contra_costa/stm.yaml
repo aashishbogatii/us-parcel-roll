@@ -83,34 +83,3 @@ assessments:
       source: ccmap
       rule: total assessed - homeowner - other exemption, not below 0
 
-characteristics:
-  rows: one per parcel with a year built, living area or building area
-  fields:
-    apn:
-      source: parcels
-      field: apn
-    apn_source:
-      source: parcels
-      field: apn_source
-    county_fips:
-      source: county_yaml
-      field: county_fips
-    address:
-      source: parcels
-      field: address
-    building_number:
-      source: ccmap
-      rule: always 1 (one summary per parcel)
-    year_built:
-      source: ccmap
-      field: YR_HS_BLT
-      fallback: YR_BUILT (non-residential)
-      rule: years before 1800 count as empty
-    living_area_sqft:
-      source: ccmap
-      field: TLA
-      rule: 0 counts as empty
-    building_sqft:
-      source: ccmap
-      field: BLDG_SQFT
-      rule: 0 counts as empty

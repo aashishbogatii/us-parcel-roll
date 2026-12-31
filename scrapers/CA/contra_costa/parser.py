@@ -1,4 +1,4 @@
-"""Contra Costa raw.parquet (CCMAP Assessment Parcels) -> curated parcels, assessments, characteristics."""
+"""Contra Costa raw.parquet (CCMAP Assessment Parcels) -> curated parcels, assessments."""
 
 import duckdb
 
@@ -13,7 +13,6 @@ def run(county):
                     WHERE regexp_full_match(APN, '[0-9]{{9}}')
                     QUALIFY row_number() OVER (PARTITION BY APN ORDER BY LAND_VALUE IS NULL, OBJECTID) = 1""")
     text = lambda col: f"nullif(trim({col}), '')"
-    num = lambda col: f"nullif(try_cast(trim({col}) AS DOUBLE), 0)"
     fips, (lat0, lat1, lon0, lon1) = county.county_fips, EXTENT
     inside = f"lat BETWEEN {lat0} AND {lat1} AND lon BETWEEN {lon0} AND {lon1}"
 
@@ -38,16 +37,5 @@ def run(county):
         ["apn", "county_fips", "land_assessed_value", "improvement_assessed_value", "other_assessed_value",
          "total_assessed_value", "homeowner_exemption", "other_exemption", "total_taxable_value"])
 
-    characteristics = con.sql(f"""
-        SELECT * FROM (
-            SELECT APN AS apn, '{fips}' AS county_fips, 1 AS building_number,
-                   CASE WHEN {num('coalesce(YR_HS_BLT, YR_BUILT)')} >= 1800
-                        THEN try_cast({num('coalesce(YR_HS_BLT, YR_BUILT)')} AS INT) END AS year_built,
-                   {num('TLA')} AS living_area_sqft, nullif(BLDG_SQFT, 0) AS building_sqft
-            FROM raw)
-        WHERE year_built IS NOT NULL OR living_area_sqft IS NOT NULL OR building_sqft IS NOT NULL
-        ORDER BY apn""").to_arrow_table()
-
-    for name, s, table in (("parcels", schema.PARCELS, parcels), ("assessments", schema.ASSESSMENTS, assessments),
-                           ("characteristics", schema.CHARACTERISTICS, characteristics)):
+    for name, s, table in (("parcels", schema.PARCELS, parcels), ("assessments", schema.ASSESSMENTS, assessments)):
         schema.write(table, s, county.curated(name))

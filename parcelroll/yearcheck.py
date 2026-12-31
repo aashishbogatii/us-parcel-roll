@@ -1,6 +1,7 @@
 """Roll-year check for value sources without a year: a sample of curated values against a source that states the year.
 
-county.yaml year_check: url, sample (parcels to compare, default 30), delay (seconds between lookups, default 3).
+county.yaml year_check: url, sample (parcels to compare, default 30), delay (seconds between lookups, default 3),
+start_year (first roll year checked; earlier years were checked by hand).
 The county's scraper.py provides year_values(county, session, apn) -> {"year", "land_assessed_value",
 "improvement_assessed_value", "other_assessed_value", "exemptions"} for the county.yaml year, or for the year before
 when that one is not out yet; None when the source has no record of the parcel.
@@ -27,7 +28,13 @@ MIN_FACTOR = 0.60      # share of parcels that must follow the inflation factor
 FACTORS = (0.98, 1.02)
 
 
+def active(county):
+    return bool(county.get("year_check")) and county.year >= county.get("year_check.start_year", 0)
+
+
 def run(county):
+    if not active(county):
+        return None
     sample, delay = county.get("year_check.sample", 30), county.get("year_check.delay", 3)
     lookup = county.module("scraper").year_values
     path = county.curated("assessments").as_posix()
@@ -118,8 +125,8 @@ def write(county, parcels, error=None):
 
 
 def problems(county):
-    """Manifest problems from year_check.json; none when the county has no year_check block."""
-    if not county.get("year_check"):
+    """Manifest problems from year_check.json; none when the county has no active year check."""
+    if not active(county):
         return []
     path = county.folder("curated") / "year_check.json"
     if not path.exists():

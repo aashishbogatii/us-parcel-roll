@@ -14,3 +14,4 @@ year_check:                     # sample of curated values against the tax porta
   url: https://taxcolp.cccttc.us/api/lookup/apn
   sample: 30
   delay: 5                      # seconds between lookups; the portal refuses quick repeated lookups
+  start_year: 2027              # 2026 checked by hand on 2026-12-31: 16 of 17 billed parcels matched

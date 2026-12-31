@@ -903,23 +903,24 @@ def year_parcel(apn, year, ours, theirs):
 
 def test_year_check_same_year_and_prior_year_factor():
     from parcelroll import yearcheck
-    c = get_county("CA/contra_costa")
-    match = [year_parcel(f"{i}", 2026, (1000 + i, 5000, 0, 7000), (1000 + i, 5000, 0, 7000)) for i in range(9)]
-    out = yearcheck.write(c, match + [year_parcel("9", 2026, (1, 2, 0, 0), (3, 4, 0, 0))])    # 1 of 10 differs: allowed
+    assert not yearcheck.active(get_county("CA/contra_costa")) and yearcheck.problems(get_county("CA/contra_costa")) == []
+    c = get_county("CA/contra_costa", 2027)    # checks start with the 2027 roll
+    match = [year_parcel(f"{i}", 2027, (1000 + i, 5000, 0, 7000), (1000 + i, 5000, 0, 7000)) for i in range(9)]
+    out = yearcheck.write(c, match + [year_parcel("9", 2027, (1, 2, 0, 0), (3, 4, 0, 0))])    # 1 of 10 differs: allowed
     assert out["stage"] == "same_year" and out["differ"] == 1 and out["problems"] == ["year check: 10 of 30 parcels checked"]
-    many = [year_parcel(f"{i}", 2026, (100, 200, 0, 0), (100, 200, 0, 0)) for i in range(26)] + [
-        year_parcel(f"x{i}", 2026, (1, 2, 0, 0), (3, 4, 0, 0)) for i in range(4)]
-    assert yearcheck.write(c, many)["problems"][0].startswith("year check: values differ from the 2026 records on 4 of 30")
+    many = [year_parcel(f"{i}", 2027, (100, 200, 0, 0), (100, 200, 0, 0)) for i in range(26)] + [
+        year_parcel(f"x{i}", 2027, (1, 2, 0, 0), (3, 4, 0, 0)) for i in range(4)]
+    assert yearcheck.write(c, many)["problems"][0].startswith("year check: values differ from the 2027 records on 4 of 30")
 
-    grown = [year_parcel(f"{i}", 2025, (round(100000 * 1.02) + i * 102, 204000, 0, 7000), (100000 + i * 100, 200000, 0, 7000))
+    grown = [year_parcel(f"{i}", 2026, (round(100000 * 1.02) + i * 102, 204000, 0, 7000), (100000 + i * 100, 200000, 0, 7000))
              for i in range(25)]
-    sold = [year_parcel(f"s{i}", 2025, (300000, 500000, 0, 0), (90000, 100000, 0, 0)) for i in range(5)]
-    out = yearcheck.write(c, grown + sold)    # new roll, bills not out: most parcels at 2025 x 1.02
+    sold = [year_parcel(f"s{i}", 2026, (300000, 500000, 0, 0), (90000, 100000, 0, 0)) for i in range(5)]
+    out = yearcheck.write(c, grown + sold)    # new roll, bills not out: most parcels at 2026 x 1.02
     assert (out["stage"], out["factor"], out["at_factor"], out["passed"]) == ("prior_year_factor", 1.02, 25, True)
-    old = [year_parcel(f"{i}", 2025, (100000, 200000, 0, 7000), (100000, 200000, 0, 7000)) for i in range(30)]
-    assert "still holds the 2025 roll" in yearcheck.write(c, old)["problems"][0]
-    mixed = [year_parcel(f"{i}", 2025, (100000 + i * 7919, 200000, 0, 0), (100000, 200000, 0, 0)) for i in range(30)]
-    assert "not shown to be the 2026 roll" in yearcheck.write(c, mixed)["problems"][0]
+    old = [year_parcel(f"{i}", 2026, (100000, 200000, 0, 7000), (100000, 200000, 0, 7000)) for i in range(30)]
+    assert "still holds the 2026 roll" in yearcheck.write(c, old)["problems"][0]
+    mixed = [year_parcel(f"{i}", 2026, (100000 + i * 7919, 200000, 0, 0), (100000, 200000, 0, 0)) for i in range(30)]
+    assert "not shown to be the 2027 roll" in yearcheck.write(c, mixed)["problems"][0]
     assert yearcheck.problems(c) == yearcheck.write(c, mixed)["problems"]
 
 
@@ -953,13 +954,12 @@ def test_contra_costa_parser_and_tax_portal():
     c.module("parser").run(c)
     p = {r["apn"]: r for r in read(c.curated("parcels"))}
     a = {r["apn"]: r for r in read(c.curated("assessments"))}
-    b = {r["apn"]: r for r in read(c.curated("characteristics"))}
     assert set(p) == {"510081048", "189170009"} and p["510081048"]["address"] == "5084 COLUMBIA AVE, RICHMOND"
     assert (p["510081048"]["lot_sqft"], p["189170009"]["lot_sqft"], p["189170009"]["lat"], p["189170009"]["address"]) == (6300, 65340, None, None)
     h, m = a["510081048"], a["189170009"]
     assert (h["total_assessed_value"], h["homeowner_exemption"], h["total_taxable_value"]) == (125747, 7000, 118747)
     assert (m["other_assessed_value"], m["homeowner_exemption"], m["other_exemption"]) == (5000, 14000, 65708)
-    assert (b["510081048"]["year_built"], b["510081048"]["living_area_sqft"], b["189170009"]["building_sqft"]) == (1977, 1415, 9000)
+    assert not c.curated("characteristics").exists()
 
     class Response:
         def __init__(self, status, body=None):

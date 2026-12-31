@@ -32,10 +32,10 @@ parcels:
       notes: Assessor data for San Ramon only
 
 characteristics:
-  used:
+  other:
     - name: CCMAP Assessment Parcels layer
       url: https://gis.cccounty.us/arcgis/rest/services/CCMAP/Assessment_Parcels_ArcPro/MapServer/0
-      notes: TLA (living area), YR_HS_BLT (residential year built), YR_BUILT + BLDG_SQFT (non-residential), GR_LND_AR (not used, no definition); no beds or baths
+      notes: TLA (living area), YR_HS_BLT (residential year built), YR_BUILT + BLDG_SQFT (non-residential), GR_LND_AR; no beds or baths; not used (too few fields)
 
 sales:
   other:
