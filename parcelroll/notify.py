@@ -8,7 +8,13 @@ import requests
 SERVER = "https://ntfy.sh"
 
 
-def send(title, message, priority="default", tags=""):
+def label(county_id):
+    """'CA/los_angeles' or 'CA_los_angeles' -> 'Los Angeles County, CA'."""
+    state, _, county = county_id.replace("/", "_").partition("_")
+    return f"{county.replace('_', ' ').title()} County, {state}"
+
+
+def send(title, message, priority="default"):
     """Post in the background; a failed notification never stops a run."""
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
@@ -17,7 +23,7 @@ def send(title, message, priority="default", tags=""):
     def post():
         try:
             requests.post(f"{os.environ.get('NTFY_SERVER', SERVER)}/{topic}", data=message.encode("utf-8"), timeout=20,
-                          headers={"Title": title.encode("ascii", "replace").decode(), "Priority": priority, "Tags": tags})
+                          headers={"Title": title.encode("ascii", "replace").decode(), "Priority": priority})
         except requests.RequestException:
             pass
 

@@ -43,12 +43,15 @@ def report(county):
     """Notify how the run ended: failed step, NOT READY problems, or READY."""
     path = county.folder("curated") / "manifest.json"
     manifest = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    name = notify.label(county.id)
     if FAILED:
-        notify.send(f"{county.id} failed", "\n".join(FAILED), "urgent", "x")
+        notify.send(f"{name}: run failed", "\n".join(FAILED), "urgent")
     elif not manifest.get("ready"):
-        notify.send(f"{county.id} finished, NOT READY", "; ".join(manifest.get("problems", ["no manifest"])), "high", "warning")
+        problems = manifest.get("problems") or ["no build manifest"]
+        notify.send(f"{name}: build complete, not ready", "\n".join(f"- {p}" for p in problems), "high")
     else:
-        notify.send(f"{county.id} finished, READY", "Ready to upload.", "default", "white_check_mark")
+        files = ", ".join(f"{file} {rows:,}" for file, rows in manifest.get("files", {}).items())
+        notify.send(f"{name}: build complete, ready", f"All checks passed. Rows: {files}.")
 
 
 def parse(county):

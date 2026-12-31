@@ -23,7 +23,7 @@ def sent(monkeypatch):
     """Notifications as (title, priority) instead of posting them."""
     from parcelroll import notify
     out = []
-    monkeypatch.setattr(notify, "send", lambda title, message, priority="default", tags="": out.append((title, priority)))
+    monkeypatch.setattr(notify, "send", lambda title, message, priority="default": out.append((title, priority)))
     return out
 
 
@@ -579,7 +579,7 @@ def test_scrape_parcels_stops_when_site_is_down(monkeypatch, capsys, sent):
     out = capsys.readouterr().out
     assert "3 batches in a row with 50%+ errors; stopping" in out and "WARNING: 200 parcels not fetched" in out
     assert len(calls) == 600    # first run + 2 retry rounds, then stopped (no 3rd retry round)
-    assert sent == [("CA/san_diego scrape stopped", "urgent")]
+    assert sent == [("San Diego County, CA: scrape stopped", "urgent")]
 
 
 
@@ -600,7 +600,7 @@ def test_scrape_parcels_waits_out_a_block(monkeypatch, capsys, sent):
     out = capsys.readouterr().out
     assert "then 140.0 req/s" in out and "then 98.0" not in out    # rate lowered once, not per pause
     assert "stopping" not in out
-    assert sent == [("CA/san_diego blocked", "high"), ("CA/san_diego resumed", "default")]    # one message per block
+    assert sent == [("San Diego County, CA: scrape paused", "high"), ("San Diego County, CA: scrape resumed", "default")]    # one message per block
     assert sqlite3.connect(c.raw_dir / "raw.db").execute("SELECT count(*) FROM raw WHERE status = 'ok'").fetchone()[0] == 100
 
 
@@ -837,7 +837,7 @@ def test_watch_stalled_and_moving_again(tmp_path, sent):
         os.utime(log, (old, old))
     watch.main()
     watch.main()    # one message per stall
-    assert sent == [("CA_yolo stalled", "urgent")]
+    assert sent == [("Yolo County, CA: run stalled", "urgent")]
     (logs / "CA_yolo.log").write_text("  600/66,058\n", encoding="utf-8")
     watch.main()
-    assert sent[-1] == ("CA_yolo moving again", "default")
+    assert sent[-1] == ("Yolo County, CA: run active again", "default")

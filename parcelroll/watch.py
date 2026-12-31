@@ -28,12 +28,13 @@ def main():
     for log in sorted(logs.glob("*_*.log")):
         name, changed = log.stem, log.stat().st_mtime
         if name in state and changed > state[name]:
-            sent.append(notify.send(f"{name} moving again", "The log is being written again.", "default", "white_check_mark"))
+            sent.append(notify.send(f"{notify.label(name)}: run active again", "Log activity has resumed."))
             del state[name]
         elif name not in state and running(log) and time.time() - changed > stall:
             minutes = (time.time() - changed) // 60
-            sent.append(notify.send(f"{name} stalled", f"No log output for {minutes:.0f} min and the run has not finished "
-                                    "(process stopped, machine restarted, or hung).", "urgent", "rotating_light"))
+            sent.append(notify.send(f"{notify.label(name)}: run stalled",
+                                    f"No log activity for {minutes:.0f} minutes and the run has not completed. The process "
+                                    "may have stopped or the machine may have restarted.", "urgent"))
             state[name] = changed
     state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
     for thread in filter(None, sent):

@@ -60,12 +60,14 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
                 if reason == "blocked" and t["block_since"] is None:
                     t["block_since"] = now
                     t["rate"] = max(0.5, round(t["rate"] * 0.7, 1))
-                    notify.send(f"{county.id} blocked", f"Site is refusing requests; paused, retrying every "
-                                f"{pause // 60:.0f} min for up to {max_block // 60:.0f} min.", "high", "warning")
+                    notify.send(f"{notify.label(county.id)}: scrape paused",
+                                f"The source site is refusing requests. Retrying every {pause // 60:.0f} minutes "
+                                f"for up to {max_block // 60:.0f} minutes.", "high")
                 if reason == "blocked" and now - t["block_since"] > max_block:
                     print(f"  WARNING: still blocked after {max_block // 60:.0f} min; stopping. Run again later.", flush=True)
-                    notify.send(f"{county.id} scrape stopped", f"Still blocked after {max_block // 60:.0f} min. "
-                                "Run the scrape again once the site is back.", "urgent", "rotating_light")
+                    notify.send(f"{notify.label(county.id)}: scrape stopped",
+                                f"The source site refused requests for {max_block // 60:.0f} minutes. Progress is saved; "
+                                "rerun the scrape once the site is available.", "urgent")
                     stop.set()
                     return
                 blocked_for = f", blocked {(now - t['block_since']) // 60:.0f} min so far" if reason == "blocked" else ""
@@ -81,8 +83,9 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         t["bad_batches"] = t["bad_batches"] + 1 if errors >= n / 2 else 0
         if t["bad_batches"] >= 3:
             print("  WARNING: 3 batches in a row with 50%+ errors; stopping (site down?). Run again later.", flush=True)
-            notify.send(f"{county.id} scrape stopped", "3 batches in a row with 50%+ errors (site down?). "
-                        "Run the scrape again once the site is back.", "urgent", "rotating_light")
+            notify.send(f"{notify.label(county.id)}: scrape stopped",
+                        "Three consecutive batches failed with 50% or more errors; the source site may be unavailable. "
+                        "Progress is saved; rerun the scrape once the site is available.", "urgent")
             stop.set()
         elif errors >= n / 2:
             pause_all(f"{errors / n:.0%} errors in the last batch")
@@ -134,8 +137,9 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
                         queue = failed + queue
                         continue
                     if t["block_since"] is not None:
-                        notify.send(f"{county.id} resumed", f"Block lifted after {(time.monotonic() - t['block_since']) // 60:.0f} "
-                                    f"min; scraping at {t['rate']} req/s.", "default", "white_check_mark")
+                        notify.send(f"{notify.label(county.id)}: scrape resumed",
+                                    f"Requests are succeeding again after {(time.monotonic() - t['block_since']) // 60:.0f} "
+                                    f"minutes. Current rate: {t['rate']} requests per second.")
                     t["block_since"] = None
                     check_errors(errors, len(batch))
                     if stop.is_set():
