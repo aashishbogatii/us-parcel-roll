@@ -32,10 +32,6 @@ parcels:
       source: legal_lots
       field: geometry
       rule: point on surface of a lot polygon, WGS84
-    land_use:
-      source: legal_lots
-      field: GPLU_DESC
-      rule: General Plan land use description; trimmed, blank becomes empty
     zoning:
       source: legal_lots
       field: ZC_DETAIL

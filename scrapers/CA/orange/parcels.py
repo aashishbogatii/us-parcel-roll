@@ -9,7 +9,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
 
-FIELDS = ["AssessmentNo", "SiteAddress", "SiteCityState", "SiteZip5", "GPLU_CODE", "GPLU_DESC", "ZC_DETAIL", "ZC_DESCR"]
+FIELDS = ["AssessmentNo", "SiteAddress", "SiteCityState", "SiteZip5", "ZC_DETAIL", "ZC_DESCR"]
 
 
 def get(url, **params):
@@ -51,7 +51,7 @@ def run(county):
     con.execute(f"""
         COPY (
             SELECT apn, any_value(address) AS address, any_value(ST_Y(pt)) AS lat, any_value(ST_X(pt)) AS lon,
-                   any_value(land_use) AS land_use, any_value(zoning) AS zoning
+                   any_value(zoning) AS zoning
             FROM (
                 SELECT replace(AssessmentNo, '-', '') AS apn,
                        CASE WHEN nullif(trim(SiteAddress), '') IS NOT NULL
@@ -59,7 +59,7 @@ def run(county):
                             THEN trim(concat_ws(' ', SiteAddress, SiteCityState, nullif(SiteZip5, '00000')))
                        END AS address,
                        ST_PointOnSurface(ST_GeomFromGeoJSON(geometry)) AS pt,    -- a point inside the lot
-                       nullif(trim(GPLU_DESC), '') AS land_use, nullif(trim(ZC_DETAIL), '') AS zoning
+                       nullif(trim(ZC_DETAIL), '') AS zoning
                 FROM read_parquet('{lots.as_posix()}') WHERE nullif(trim(AssessmentNo), '') IS NOT NULL
             )
             GROUP BY apn

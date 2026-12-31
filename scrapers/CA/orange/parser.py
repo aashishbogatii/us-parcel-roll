@@ -22,7 +22,7 @@ def run(county):
             values[apn] = rec["data"]
     schema.write(pa.Table.from_pylist([
         {"apn": p["apn"], "county_fips": fips, "address": p.get("address"), "lat": p.get("lat"), "lon": p.get("lon"),
-         "land_use": p.get("land_use"), "zoning": p.get("zoning")} for p in parcels], schema.PARCELS),
+         "zoning": p.get("zoning")} for p in parcels], schema.PARCELS),
         schema.PARCELS, county.curated("parcels"))
     schema.write(pa.Table.from_pylist([row(p["apn"], values.get(p["apn"]), fips) for p in parcels], schema.ASSESSMENTS),
                  schema.ASSESSMENTS, county.curated("assessments"))

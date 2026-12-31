@@ -13,7 +13,17 @@ parcels:
   used:
     - name: OC GIS legal lots (GeoJSON)
       url: https://data-ocpw.opendata.arcgis.com/maps/e2c8332606da4e51ad941cacfd2c24ed
-      notes: address, lat/lon; ~1.5 GB download
+      notes: address, lat/lon, zoning; ~1.5 GB download
+
+land_use:
+  used: []
+  other:
+    - name: OC GIS legal lots GPLU_CODE / GPLU_DESC
+      url: https://data-ocpw.opendata.arcgis.com/maps/e2c8332606da4e51ad941cacfd2c24ed
+      notes: General Plan designation, not the Assessor use code; not used
+    - name: OC Assessor assessed value lookup
+      url: https://assessedvalue.ocassessor.gov/query.php?apn={apn}
+      notes: values and exemption only; no use code
 
 characteristics:
   used: []
