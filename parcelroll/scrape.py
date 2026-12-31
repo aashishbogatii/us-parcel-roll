@@ -26,13 +26,15 @@ def browser_session():
     return s
 
 
-def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None):
-    """Fetch APNs missing from raw.db at scrape.rate requests/s across all threads.
-    fetch(session, apn) returns (status, body); status is ok, no_data, no_bill, error or blocked."""
+def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None, name="raw"):
+    """Fetch APNs missing from <name>.db at scrape.rate requests/s across all threads.
+    fetch(session, apn) returns (status, body); status is ok, no_data, no_bill, error or blocked.
+    name: raw (the build's raw.db + scrape.json) or another store kept apart from the build (<name>.db + <name>.json)."""
     rate = county.get("scrape.rate")
     if not rate:
         raise SystemExit("set scrape.rate (requests per second) in county.yaml")
-    db = sqlite3.connect(county.raw_dir / "raw.db")
+    floor = min(0.5, rate)    # slowest rate after slowdowns
+    db = sqlite3.connect(county.raw_dir / f"{name}.db")
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("CREATE TABLE IF NOT EXISTS raw (apn TEXT PRIMARY KEY, status TEXT, body BLOB, fetched_at TEXT)")
     done = {r[0] for r in db.execute("SELECT apn FROM raw WHERE status != 'error'")}
@@ -59,7 +61,7 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
             if t["paused_until"] < now:    # a new pause
                 if reason == "blocked" and t["block_since"] is None:
                     t["block_since"] = now
-                    t["rate"] = max(0.5, round(t["rate"] * 0.7, 1))
+                    t["rate"] = max(floor, round(t["rate"] * 0.7, 2))
                     notify.send(f"{notify.label(county.id)}: scrape paused",
                                 f"The source site is refusing requests. Retrying every {pause // 60:.0f} minutes "
                                 f"for up to {max_block // 60:.0f} minutes.", "high")
@@ -90,10 +92,10 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         elif errors >= n / 2:
             pause_all(f"{errors / n:.0%} errors in the last batch")
         elif errors >= n / 20:
-            t["rate"] = max(0.5, round(t["rate"] * 0.7, 1))
+            t["rate"] = max(floor, round(t["rate"] * 0.7, 2))
             print(f"  {errors / n:.0%} errors in the last batch: slowing to {t['rate']} req/s", flush=True)
         elif errors < n / 100 and t["rate"] < rate:
-            t["rate"] = min(rate, round(t["rate"] / 0.7, 1))
+            t["rate"] = min(rate, round(t["rate"] / 0.7, 2))
             print(f"  {errors / n:.0%} errors in the last batch: back to {t['rate']} req/s", flush=True)
 
     def one(apn):
@@ -157,13 +159,14 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         print(f"  retry {i + 1}/{RETRY_ROUNDS}: {len(errors):,} errors")
         run(errors)
     db.close()
-    left = record(county, apns, stopped=stop.is_set())["not_fetched"]
+    left = record(county, apns, stopped=stop.is_set(), name=name)["not_fetched"]
     print(f"  WARNING: {left:,} parcels not fetched (run scrape again to continue)" if left else "  done")
 
 
-def record(county, apns, stopped=False):
-    """raw/.../scrape.json: how many of the parcel list raw.db holds, by status (read by the build manifest)."""
-    db = sqlite3.connect(county.raw_dir / "raw.db")
+def record(county, apns, stopped=False, name="raw"):
+    """raw/.../scrape.json: how many of the parcel list raw.db holds, by status (read by the build manifest);
+    <name>.json for another store."""
+    db = sqlite3.connect(county.raw_dir / f"{name}.db")
     db.execute("CREATE TEMP TABLE wanted (apn TEXT PRIMARY KEY)")
     db.executemany("INSERT OR IGNORE INTO wanted VALUES (?)", ((a,) for a in apns))
     statuses = dict(db.execute("SELECT status, count(*) FROM raw JOIN wanted USING (apn) GROUP BY status ORDER BY status"))
@@ -173,5 +176,5 @@ def record(county, apns, stopped=False):
     out = {"finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "expected": expected,
            "fetched": fetched, "not_fetched": expected - fetched, "statuses": statuses,
            "complete_pct": round(100 * fetched / expected, 2) if expected else 100.0, "stopped": stopped}
-    (county.raw_dir / "scrape.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    (county.raw_dir / ("scrape.json" if name == "raw" else f"{name}.json")).write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out

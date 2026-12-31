@@ -9,9 +9,10 @@ SERVER = "https://ntfy.sh"
 
 
 def label(county_id):
-    """'CA/los_angeles' or 'CA_los_angeles' -> 'Los Angeles County, CA'."""
+    """'CA/los_angeles' or 'CA_los_angeles' -> 'Los Angeles County, CA'; 'CA_ventura.pages' -> 'Ventura County, CA (pages)'."""
     state, _, county = county_id.replace("/", "_").partition("_")
-    return f"{county.replace('_', ' ').title()} County, {state}"
+    county, _, part = county.partition(".")
+    return f"{county.replace('_', ' ').title()} County, {state}" + (f" ({part})" if part else "")
 
 
 def send(title, message, priority="default"):

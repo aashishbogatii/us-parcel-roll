@@ -1033,3 +1033,38 @@ def test_ventura_parser_and_search():
     assert c.module("scraper").search_values(page) == {"year": 2026, "land_assessed_value": 138014, "improvement_assessed_value": 356182,
                                                       "other_assessed_value": 0, "exemptions": 0}
     assert c.module("scraper").search_values("Enter the APN or address below") is None
+
+
+def test_ventura_pages_fetch_statuses(monkeypatch):
+    c = get_county("CA/ventura")
+    pages = c.module("pages")
+    calls = []
+
+    class Response:
+        def __init__(self, status, text):
+            self.status_code, self.text = status, text
+
+    class Session:
+        form_token = None
+        def get(self, url, timeout):
+            calls.append("token")
+            return Response(200, '<input type="hidden" name="token" value="abc">')
+        def post(self, url, timeout, data):
+            calls.append(data["apn"])
+            if data["apn"] == "0000000001":
+                return Response(429, "Too many requests")
+            if data["apn"] == "0000000002":
+                return Response(200, "<main>Submit No results found We didn't find any parcels</main>")
+            if data["apn"] == "0000000003" and calls.count("0000000003") == 1:
+                return Response(200, "<main>Submit Have Questions?</main>")    # expired token: form only
+            return Response(200, "<main><p>Value data is as of January 1, 2026</p><td>Land Value</td><td>138,014</td></main>")
+
+    got = {}
+    monkeypatch.setattr(pages, "scrape_parcels", lambda county, apns, fetch, new_session, limit, name: got.update(
+        {a: fetch(new_session_obj, a) for a in apns}, name=name))
+    new_session_obj = Session()
+    monkeypatch.setattr(pages, "parcel_list", lambda county: ["0000000001", "0000000002", "0000000003"])
+    pages.run(c)
+    assert got["name"] == "pages" and got["0000000001"][0] == "blocked" and got["0000000002"][0] == "no_data"
+    assert got["0000000003"][0] == "ok" and got["0000000003"][1].startswith("Value data is as of")
+    assert calls.count("token") == 2    # first token, then a new one after the expired form

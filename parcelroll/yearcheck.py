@@ -49,10 +49,19 @@ def run(county):
     for apn, *ours in candidates:
         if len(parcels) >= sample:
             break
-        try:
-            theirs = lookup(county, s, apn)
-        except Exception as e:
-            error = f"{type(e).__name__}: {e}"[:300]
+        for attempt in range(5):
+            try:
+                theirs, error = lookup(county, s, apn), None
+                break
+            except requests.HTTPError as e:    # 429: the site's per-minute limit; wait for it to clear
+                error = f"HTTPError: {e}"[:300]
+                if e.response is None or e.response.status_code != 429:
+                    break
+                time.sleep(65)
+            except Exception as e:
+                error = f"{type(e).__name__}: {e}"[:300]
+                break
+        if error:
             break
         time.sleep(delay)
         if theirs is not None:    # no record there (exempt, unbilled): try another parcel

@@ -74,14 +74,24 @@ def main():
     ap.add_argument("--county", required=True, help="e.g. cook (folder name under scrapers/<state>/)")
     ap.add_argument("--year", type=int, help="roll year (default: county.yaml)")
     ap.add_argument("--limit", type=int, help="scrape only this many (for a quick test)")
+    ap.add_argument("--part", help="run only scrapers/<state>/<county>/<part>.py (a store kept apart from the build), "
+                                   "logged to <ST>_<county>.<part>.log")
     args = ap.parse_args()
 
     county = get_county(f"{args.state.upper()}/{args.county.lower()}", args.year)
     logs = data_root() / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    log = open(logs / f"{county.state}_{county.county}.log", "a", encoding="utf-8")
+    name = f"{county.state}_{county.county}" + (f".{args.part}" if args.part else "")
+    log = open(logs / f"{name}.log", "a", encoding="utf-8")
     sys.stdout = sys.stderr = Tee(sys.__stdout__, log)
-    print(f"== {county.id} year={county.year} started {datetime.now():%Y-%m-%d %H:%M}", flush=True)
+    title = county.id + (f" {args.part}" if args.part else "")
+    print(f"== {title} year={county.year} started {datetime.now():%Y-%m-%d %H:%M}", flush=True)
+    if args.part:
+        ok = step(args.part, lambda: county.module(args.part).run(county, limit=args.limit))
+        print(f"== {title} {'done' if ok else 'finished with errors'} {datetime.now():%Y-%m-%d %H:%M}", flush=True)
+        if FAILED:
+            notify.send(f"{notify.label(name)}: run failed", "\n".join(FAILED), "urgent")
+        sys.exit(0 if ok else 1)
 
     ok = True
     if (county.root / "scrapers" / county.state / county.county / "parcels.py").exists():

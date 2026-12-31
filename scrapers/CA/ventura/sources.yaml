@@ -29,7 +29,7 @@ characteristics:
   other:
     - name: Assessor property search
       url: https://assessor.venturacounty.gov/assessor-data/property-search/
-      notes: total living area, year built, bedrooms, bathrooms, garage / carport / balcony / patio / porch area, pool area, lot size, acreage, lot width / depth, manufactured home and park data; ~9.3 days for the whole roll at the site's limit; to decide later
+      notes: total living area, year built, bedrooms, bathrooms, garage / carport / balcony / patio / porch area, pool area, lot size, acreage, lot width / depth, manufactured home and park data; ~9.3 days for the whole roll at the site's limit. pages.py stores every parcel's page in raw/<year>/pages.db (not parsed yet)
     - name: County parcel layer (SDs/AerialOverlays)
       url: https://maps.ventura.org/arcgis/rest/services/SDs/AerialOverlays/FeatureServer/5
       notes: SQ_FT_I (living area, matches the Assessor), QC (quality class), 218k parcels; not used yet

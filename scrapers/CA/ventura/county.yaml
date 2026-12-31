@@ -9,7 +9,10 @@ roll_url: https://maps.ventura.org/arcgis/rest/services/SDs/AerialOverlays/Featu
 coords_url: https://maps.ventura.org/arcgis/rest/services/DataDownloads/CommonData/FeatureServer/2    # apn10, lat, lon
 
 scrape:
-  concurrency: 4                # parallel page requests
+  concurrency: 4                # parallel page requests (county layer)
+  rate: 0.3                     # Assessor pages (pages.py): ~18 a minute, under the site's ~20 a minute
+  threads: 1
+  pause_minutes: 1.5            # the site answers again about a minute after a 429
 
 year_check:                     # sample against the Assessor property search ("Value data is as of January 1, <year>")
   url: https://assessor.venturacounty.gov/assessor-data/property-search/
