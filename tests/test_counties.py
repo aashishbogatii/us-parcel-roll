@@ -592,6 +592,26 @@ def test_scrape_parcels_waits_out_a_block(monkeypatch, capsys):
     assert sqlite3.connect(c.raw_dir / "raw.db").execute("SELECT count(*) FROM raw WHERE status = 'ok'").fetchone()[0] == 100
 
 
+def test_megabyte_fetch_statuses(monkeypatch):
+    """A print view without a record and a 404 are no_data; 403 is a block; another parcel's page is an error."""
+    from scrapers.CA import megabyte
+    captured = {}
+    monkeypatch.setattr(megabyte, "parcel_list", lambda county: [])
+    monkeypatch.setattr(megabyte, "scrape_parcels", lambda county, apns, fetch, limit=None: captured.update(fetch=fetch))
+    megabyte.scrape(get_county("CA/yolo"))
+    page = lambda apn: f"<title>Print | Yolo  County </title>Assessor Parcel Number(APN)</td> <td>{apn}</td><table></table>"
+    answers = {"1": (200, page("001-010-001-001")), "2": (200, "<title>Print | Yolo  County </title><table></table>"),
+               "3": (404, ""), "4": (403, "Service Temporarily Unavailable"), "5": (200, page("001-010-002-005"))}
+
+    class Session:
+        def get(self, url, timeout):
+            code, text = answers[url.rsplit("/", 1)[1][-1]]
+            return type("R", (), {"status_code": code, "text": text})()
+
+    statuses = {k: captured["fetch"](Session(), "00101000100" + k)[0] for k in answers}
+    assert statuses == {"1": "ok", "2": "no_data", "3": "no_data", "4": "blocked", "5": "error"}
+
+
 def test_megabyte_situs_address():
     from scrapers.CA.megabyte import situs
     assert situs({"SitusAddr": "28311 N HELEN WY THORNTON (Unincorporated) 95686"}, "x") == "28311 N HELEN WY THORNTON 95686"

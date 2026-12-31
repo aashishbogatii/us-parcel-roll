@@ -68,7 +68,8 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
             t["turn"] = max(t["turn"], t["paused_until"])
 
     def check_errors(errors, n):
-        """Slow to 70% at 5%+ batch errors, pause at 50%+; three consecutive 50%+ batches stop the run."""
+        """Slow to 70% at 5%+ batch errors, pause at 50%+; three consecutive 50%+ batches stop the run.
+        Under 1% errors the rate rises back toward scrape.rate."""
         if n < 50:
             return
         t["bad_batches"] = t["bad_batches"] + 1 if errors >= n / 2 else 0
@@ -80,6 +81,9 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
         elif errors >= n / 20:
             t["rate"] = max(0.5, round(t["rate"] * 0.7, 1))
             print(f"  {errors / n:.0%} errors in the last batch: slowing to {t['rate']} req/s", flush=True)
+        elif errors < n / 100 and t["rate"] < rate:
+            t["rate"] = min(rate, round(t["rate"] / 0.7, 1))
+            print(f"  {errors / n:.0%} errors in the last batch: back to {t['rate']} req/s", flush=True)
 
     def one(apn):
         wait_turn()
@@ -137,10 +141,9 @@ def scrape_parcels(county, apns, fetch, new_session=browser_session, limit=None)
             break
         print(f"  retry {i + 1}/{RETRY_ROUNDS}: {len(errors):,} errors")
         run(errors)
-    left = db.execute("SELECT count(*) FROM raw WHERE status = 'error'").fetchone()[0]
-    print(f"  WARNING: {left:,} parcels not fetched (run scrape again to retry)" if left else "  done")
     db.close()
-    record(county, apns, stopped=stop.is_set())
+    left = record(county, apns, stopped=stop.is_set())["not_fetched"]
+    print(f"  WARNING: {left:,} parcels not fetched (run scrape again to continue)" if left else "  done")
 
 
 def record(county, apns, stopped=False):

@@ -8,7 +8,7 @@ import argparse
 
 import duckdb
 
-from parcelroll import manifest, profile, schema, stm
+from parcelroll import manifest, profile, schema
 from parcelroll.config import get_county, load_env
 
 
@@ -22,6 +22,7 @@ def main(argv=None):
     ap.add_argument("--limit", type=int, help="scrape only this many (for a quick test)")
     args = ap.parse_args(argv)
     if args.command == "stm":
+        from parcelroll import stm    # needs openpyxl
         return stm.write()
     if not args.county:
         ap.error("county is required")

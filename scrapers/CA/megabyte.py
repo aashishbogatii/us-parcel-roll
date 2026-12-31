@@ -90,7 +90,7 @@ def build_parcels(county):
                     SELECT {apn} AS apn, {address} AS address, ST_PointOnSurface(ST_GeomFromGeoJSON(geometry)) AS pt,
                            {{'code': {value('land_use_code')}, 'name': {value('land_use')}}} AS use,
                            {pick('neighborhood')}, {pick('tax_rate_area')}, {pick('land', '::DOUBLE')}, {pick('improvement', '::DOUBLE')}
-                    FROM read_parquet('{full.as_posix()}', hive_partitioning = false) WHERE nullif(trim("{fields['apn']}"), '') IS NOT NULL
+                    FROM read_parquet('{full.as_posix()}', hive_partitioning = false) WHERE regexp_full_match({apn}, '[0-9A-Za-z]+')
                 )
                 GROUP BY apn
             )
@@ -123,6 +123,8 @@ def scrape(county, limit=None):
         if p.status_code in BLOCKED:
             return "blocked", f"HTTP {p.status_code}"
         found = PAGE_APN.search(p.text)
+        if p.status_code == 404 or (p.status_code == 200 and not found and "<title>Print |" in p.text):
+            return "no_data", f"page HTTP {p.status_code}: {p.text[:2000]}"    # no Assessor record for this APN
         if p.status_code != 200 or not found:
             return "error", f"page HTTP {p.status_code}: {p.text[:300]}"
         if found.group(1).replace("-", "") != apn:

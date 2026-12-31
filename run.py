@@ -1,11 +1,11 @@
 """python run.py --state IL --county cook: parcels, scrape, parse; logs to <DATA_ROOT>/logs/."""
 
 import argparse
+import subprocess
 import sys
 import traceback
 from datetime import datetime
 
-from parcelroll.cli import parse
 from parcelroll.config import data_root, get_county, load_env
 
 
@@ -31,6 +31,17 @@ def step(name, fn):
     except Exception:
         print(f"ERROR in {name}:\n{traceback.format_exc()}", flush=True)
         return False
+
+
+def parse(county):
+    """Parse in a new process, so code updated during a long scrape is used."""
+    cmd = [sys.executable, "-X", "utf8", "-u", "-m", "parcelroll", "parse", county.id, "--year", str(county.year)]
+    with subprocess.Popen(cmd, cwd=county.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, encoding="utf-8", errors="replace") as p:
+        for line in p.stdout:
+            print(line, end="", flush=True)
+    if p.returncode:
+        raise RuntimeError(f"parse exited with code {p.returncode}")
 
 
 def main():

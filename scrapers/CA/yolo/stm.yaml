@@ -7,7 +7,7 @@ sources:
   parcels: curated parcels.parquet, joined by apn
 
 parcels:
-  rows: one per MPTS_ASMT_NUMBER in the GIS parcel layer
+  rows: one per MPTS_ASMT_NUMBER in the GIS parcel layer; placeholder numbers with characters other than digits (e.g. 0440703*000) dropped
   fields:
     apn:
       source: gis_parcels
