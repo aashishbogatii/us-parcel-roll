@@ -1,0 +1,16 @@
+state: CA
+county: fresno
+county_name: Fresno County
+county_fips: "06019"
+year: 2026
+
+# County parcel layer with the Assessor's roll values (FrontCounter export layer, public); no roll-year field
+roll_url: https://gisprod10.co.fresno.ca.us/server/rest/services/FC_PARCEL_SELECT/MapServer/0
+
+scrape:
+  concurrency: 4                # parallel page requests
+
+year_check:                     # sample against the Assessor value lookup, which states the lien date and tax year
+  url: https://assrmaps.co.fresno.ca.us/binlookup/ParcelLookup.aspx
+  sample: 30
+  delay: 2

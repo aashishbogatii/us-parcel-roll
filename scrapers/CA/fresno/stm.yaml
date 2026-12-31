@@ -1,0 +1,72 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  parcel_layer: County parcel layer with the Assessor's roll values (FC_PARCEL_SELECT), gisprod10.co.fresno.ca.us/server/rest/services/FC_PARCEL_SELECT/MapServer/0
+  county_yaml: scrapers/CA/fresno/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN (8 digits, optional letter suffix); first row with values kept per APN (several polygons per parcel)
+  fields:
+    apn:
+      source: parcel_layer
+      field: APN
+    apn_source:
+      source: parcel_layer
+      field: APN
+      rule: dashed 3-3-rest (001-050-06S), the Assessor's written form
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcel_layer
+      field: SITEADDRESS1 + SITEADDRESS2
+      rule: repeated spaces collapsed; empty when SITEADDRESS1 is blank
+    lat:
+      source: parcel_layer
+      field: LATITUDE
+    lon:
+      source: parcel_layer
+      field: LONGITUDE
+    lot_sqft:
+      source: parcel_layer
+      field: LOT_AREA
+      rule: acres x 43560, rounded; 0 counts as empty
+    land_use_code:
+      source: parcel_layer
+      field: USE_PRIMARY
+    tax_rate_area:
+      source: parcel_layer
+      field: TAX_AREA_CODE
+
+assessments:
+  rows: one per parcel with ASSESS_LAND_VAL or ASSESS_IMP_VAL; roll year checked against the Assessor value lookup (year_check.json)
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: parcel_layer
+      field: ASSESS_LAND_VAL
+    improvement_assessed_value:
+      source: parcel_layer
+      field: ASSESS_IMP_VAL
+    other_assessed_value:
+      source: parcel_layer
+      field: PERS_PROP_VAL
+    total_assessed_value:
+      source: parcel_layer
+      rule: ASSESS_LAND_VAL + ASSESS_IMP_VAL + PERS_PROP_VAL (blank counts as 0); the layer's TOTAL_ASSESSED_VALUE leaves out personal property
+    homeowner_exemption:
+      source: parcel_layer
+      field: HOMEOWNER_EXEMP
+      rule: 0 when blank

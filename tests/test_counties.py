@@ -979,3 +979,32 @@ def test_contra_costa_parser_and_tax_portal():
     assert lookup(c, Session(), "510081048") == {"year": 2026, "land_assessed_value": 24619, "improvement_assessed_value": 101128,
                                                  "other_assessed_value": 0, "exemptions": 7000}
     assert lookup(c, Session(), "560270011") is None
+
+
+def test_fresno_parser_and_lookup():
+    c = get_county("CA/fresno")
+    base = dict.fromkeys(["SITEADDRESS1", "SITEADDRESS2", "LOT_AREA", "USE_PRIMARY", "TAX_AREA_CODE", "ASSESS_LAND_VAL",
+                          "ASSESS_IMP_VAL", "PERS_PROP_VAL", "HOMEOWNER_EXEMP"])
+    rows = [{**base, "OBJECTID": 1, "APN": "00105023", "SITEADDRESS1": "42817  MINT RD ", "SITEADDRESS2": "DOS PALOS 93620 ",
+             "LATITUDE": 37.02, "LONGITUDE": -120.56, "LOT_AREA": 1.36, "USE_PRIMARY": "S01", "TAX_AREA_CODE": "064001",
+             "ASSESS_LAND_VAL": 7147, "ASSESS_IMP_VAL": 143084, "PERS_PROP_VAL": 0, "HOMEOWNER_EXEMP": 7000},
+            {**base, "OBJECTID": 2, "APN": "00105023", "LATITUDE": 37.02, "LONGITUDE": -120.56},    # second polygon, no values
+            {**base, "OBJECTID": 3, "APN": "00105006S", "SITEADDRESS1": "", "LATITUDE": 37.0, "LONGITUDE": -120.5,
+             "ASSESS_LAND_VAL": 315766, "ASSESS_IMP_VAL": 0, "PERS_PROP_VAL": 49280},
+            {**base, "OBJECTID": 4, "APN": "00737X0A", "LATITUDE": 36.9, "LONGITUDE": -120.4}]    # road placeholder
+    pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
+    c.module("parser").run(c)
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    a = {r["apn"]: r for r in read(c.curated("assessments"))}
+    assert set(p) == set(a) == {"00105023", "00105006S"}
+    assert (p["00105023"]["address"], p["00105023"]["apn_source"], p["00105023"]["lot_sqft"]) == ("42817 MINT RD DOS PALOS 93620", "001-050-23", 59242)
+    assert p["00105006S"]["address"] is None and p["00105006S"]["apn_source"] == "001-050-06S"
+    assert (a["00105023"]["total_assessed_value"], a["00105023"]["homeowner_exemption"]) == (150231, 7000)
+    assert (a["00105006S"]["total_assessed_value"], a["00105006S"]["other_assessed_value"]) == (365046, 49280)
+    lookup = c.module("scraper").lookup_values
+    prop8 = ("<td>Land:</td><td>60,000</td><td>90,596</td><td>Imps/TFI:</td><td>260,000</td><td>264,835</td>"
+             "<td>Personal Property:</td><td>0</td><td>0</td><td>Mobile Home:</td><td>1,500</td><td>0</td>"
+             "Lien Date Value as of January 1, 2026 for the 2026-2027 tax year. <td>Homeowner's Exemption Value:</td><td>7,000</td>")
+    assert lookup(prop8) == {"year": 2026, "land_assessed_value": 60000, "improvement_assessed_value": 260000,
+                             "other_assessed_value": 1500, "exemptions": 7000}
+    assert lookup("No Results Found") is None

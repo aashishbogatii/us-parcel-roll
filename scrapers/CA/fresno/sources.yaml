@@ -1,0 +1,47 @@
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
+assessment:
+  used:
+    - name: County parcel layer FC_PARCEL_SELECT (FrontCounter export layer, portal item public)
+      url: https://gisprod10.co.fresno.ca.us/server/rest/services/FC_PARCEL_SELECT/MapServer/0
+      notes: 439,618 rows / 318,025 APNs; ASSESS_LAND_VAL, ASSESS_IMP_VAL, PERS_PROP_VAL, HOMEOWNER_EXEMP, TOTAL_ASSESSED_VALUE (land + imps); no roll year, no other exemptions. 10 of 10 matched the Assessor lookup for 2026-2027 (2026-12-31). Also carries NAME1/NAME2 and mailing ADDRESS1-4, which are never requested (the Assessor keeps names off its public tools, Gov Code 7928.205)
+  other:
+    - name: Assessor value lookup
+      url: https://assrmaps.co.fresno.ca.us/binlookup/ParcelLookup.aspx?SearchType=0&Book={book}&Page={page}&BlockParcel={parcel}
+      notes: land, imps/TFI, personal property, mobile home, total, HOX, effective year, TRA; "Lien Date Value as of January 1, 2026 for the 2026-2027 tax year"; Prop 8 parcels also show the Prop 13 value; plain GET; used for the roll-year check
+    - name: Secured Roll File (free PDF, names omitted)
+      url: https://www.fresnocountyca.gov/files/sharedassets/county/v/1/assessor-recorder/files-for-sale/free_to_download/roll2026.pdf
+      notes: 53 MB, posted each July; not opened
+    - name: Assessor data for sale
+      url: https://www.fresnocountyca.gov/Departments/Assessor/Assessment-Roll
+      notes: secured roll text/CSV, situs index, unsecured roll, tax area master; paid, not used
+    - name: Assessor ArcGIS folder
+      url: https://gisprod10.co.fresno.ca.us/server/rest/services/ASSESSOR
+      notes: token required
+
+parcels:
+  used:
+    - name: County parcel layer FC_PARCEL_SELECT
+      url: https://gisprod10.co.fresno.ca.us/server/rest/services/FC_PARCEL_SELECT/MapServer/0
+      notes: SOURCE_LAYER (PARCELS, mobile homes, MH parks, 2nd / 3rd floor, possessory, mineral rights, underground, IH); situs, LATITUDE / LONGITUDE, LOT_AREA (acres), TAX_AREA_CODE, USE_PRIMARY / USE_SECONDARY / USE_HIGH_BEST (codes, no descriptions), deed date and instrument, Williamson Act contract
+  other:
+    - name: Hosted Parcels layer
+      url: https://gisprod10.co.fresno.ca.us/server/rest/services/Hosted/Parcels/FeatureServer/0
+      notes: 302,760 polygons; apn, roll_year (parcel creation year, not the roll)
+
+characteristics:
+  other:
+    - name: Property Characteristics file (paid)
+      url: https://www.fresnocountyca.gov/Departments/Assessor/Assessment-Roll
+      notes: $0.05 per parcel, $15,491.85 for 309,837 parcels (2026); not used. No public map service has building fields (all 157 checked 2026-12-31); the lookup shows only the effective year
+
+sales:
+  other:
+    - name: Quarterly Sales file (paid)
+      url: https://www.fresnocountyca.gov/Departments/Assessor/Assessment-Roll
+      notes: $25.10, last two years only; not used. The parcel layer has deed date and instrument number, no price
+
+tax:
+  other:
+    - name: Tax collector secured tax roll
+      url: https://fcacttcptr.fresnocountyca.gov/
+      notes: terms forbid commercial use and copying ("Agree" required); not used
