@@ -1,0 +1,53 @@
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
+assessment:
+  used:
+    - name: Assessor parcel service, Parcel_Tax_Roll and Parcel_Exemptions tables
+      url: https://services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/Parcels_Public_View/FeatureServer/6
+      notes: public item "official Mariposa County Assessor's Parcel Map", updated daily, 1 business day behind the Assessor's export; 16,038 Asmt; Land, Structure, TRA, Acres, current deed; no roll year, no fixtures or personal property. Exemptions (layer 3) give the cap (MaximumAmt, ExemptionPct), not the applied amount. To be checked against the 2026 tax bills.
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=mariposa&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML
+      notes: values, exemptions, tax; Megabyte down at research time (2026-12-31)
+    - name: Tax collector (Megabyte)
+      url: https://common2.mptsweb.com/MBC/mariposa/tax/search
+      notes: linked from the county "View or Pay Taxes Online" page
+    - name: ParcelQuest Lite
+      url: https://assr.parcelquest.com
+      notes: linked from the Assessor; user agreement; 50 searches and 25 maps per month
+    - name: Parcels_with_Value layer
+      url: https://services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/Parcels_with_Value/FeatureServer/0
+      notes: description says not to be shared outside county staff; not used
+
+parcels:
+  used:
+    - name: Assessor parcel service, Parcel_Layer and Parcel_Address_Situs
+      url: https://services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/Parcels_Public_View/FeatureServer/0
+      notes: 14,339 polygons (APN, APN_D), centroids via returnCentroid; situs table (layer 2) has several addresses per Asmt (Sequence); no land use code in any table
+  other:
+    - name: Parcel Information Viewer (Experience Builder)
+      url: https://experience.arcgis.com/experience/528733904dbc4caa9b141410ae87b551/page/Parcel-Information
+      notes: reads Parcel_Information_Public_Map_View, an older copy of the same tables (last edited 2025-01)
+    - name: MariposaCo_Parcels_Public / ParcelMap_Public
+      url: https://services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/MariposaCo_Parcels_Public/FeatureServer/0
+      notes: old parcel maps (2020 / 2019)
+
+characteristics:
+  used:
+    - name: Assessor parcel service, Parcel_Characteristics table
+      url: https://services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/Parcels_Public_View/FeatureServer/1
+      notes: one row per building (BldgSeqNum) plus land-only rows; quality class, year built, effective year, size, beds, baths, half baths, rooms, stories, garages, carport, heating, cooling, pool/spa code, well, LandSqFt, units, CatType (no legend)
+
+sales:
+  used:
+    - name: Assessor parcel service, Parcel_Sales table
+      url: https://services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/Parcels_Public_View/FeatureServer/5
+      notes: 26,974 rows, ConfirmedSalesPrice > 0 on 10,938; SaleDate, DocNum, IsGroupSale, GroupAsmt, ConfirmationCode (C1-C6, no legend); TransferType empty since 2020
+  other:
+    - name: Recorder index (Tyler)
+      url: https://mariposacountyca-web.tylerhost.net/web/
+      notes: deeds, no prices
+
+tax:
+  other:
+    - name: Tax bill (Megabyte)
+      url: https://apps.mptsweb.com/TaxBillv2/Default.aspx?County=mariposa&Asmt={apn}&TaxYear=2026&RollCat=CS&RollYr=&RollType=S&DisplayType=HTML

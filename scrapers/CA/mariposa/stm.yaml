@@ -1,0 +1,188 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  tax_roll: Assessor parcel service, Parcel_Tax_Roll table (layer 6), services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/Parcels_Public_View/FeatureServer/6
+  parcel_layer: Assessor parcel service, Parcel_Layer polygons (layer 0), centroids in WGS84
+  situs: Assessor parcel service, Parcel_Address_Situs table (layer 2)
+  exemptions: Assessor parcel service, Parcel_Exemptions table (layer 3)
+  characteristics: Assessor parcel service, Parcel_Characteristics table (layer 1)
+  sales: Assessor parcel service, Parcel_Sales table (layer 5)
+  county_yaml: scrapers/CA/mariposa/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per Asmt in the tax roll (fee parcels and other assessments such as mobile homes and possessory interests)
+  fields:
+    apn:
+      source: tax_roll
+      field: Asmt
+    apn_source:
+      source: tax_roll
+      field: Asmt
+      rule: copy of apn (no separate source form)
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: situs
+      field: AddressFull
+      rule: lowest Sequence per Asmt; empty when it contains *UNASSIGNED*
+    lat:
+      source: parcel_layer
+      field: polygon centroid y
+      rule: parcel whose APN equals Asmt; empty for assessments without a polygon (8xx / 9xx)
+    lon:
+      source: parcel_layer
+      field: polygon centroid x
+      rule: as lat
+    lot_sqft:
+      source: tax_roll
+      field: Acres
+      rule: x 43560, rounded; 0 counts as empty
+    tax_rate_area:
+      source: tax_roll
+      field: TRA
+
+assessments:
+  rows: one per parcel; values are the Assessor's current data (no roll year in the source)
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: tax_roll
+      field: Land
+    improvement_assessed_value:
+      source: tax_roll
+      field: Structure
+    total_assessed_value:
+      source: tax_roll
+      rule: Land + Structure (blank counts as 0)
+    homeowner_exemption:
+      source: exemptions
+      field: MaximumAmt x ExemptionPct
+      rule: ExemptionCode E01, AsmtStatus A; limited to the total assessed value; 0 when none
+    other_exemption:
+      source: exemptions
+      field: MaximumAmt x ExemptionPct
+      rule: other codes, AsmtStatus A, summed; each limited to the total assessed value (999999999 = full); 0 when none
+    total_taxable_value:
+      source: tax_roll
+      rule: total assessed - homeowner - other exemption, not below 0
+
+characteristics:
+  rows: one per building (rows with BldgSeqNum) of an Asmt in the tax roll; land-only rows dropped
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: characteristics
+      field: BldgSeqNum
+      rule: 1, 2, ... per Asmt in BldgSeqNum order (the source repeats some numbers)
+    year_built:
+      source: characteristics
+      field: YearBuilt
+      rule: 0 counts as empty
+    effective_year:
+      source: characteristics
+      field: EffectiveYear
+      rule: 0 counts as empty
+    living_area_sqft:
+      source: characteristics
+      field: BuildingSize
+      rule: buildings with BedRooms > 0; 0 counts as empty
+    building_sqft:
+      source: characteristics
+      field: BuildingSize
+      rule: buildings without bedrooms; 0 counts as empty
+    bedrooms:
+      source: characteristics
+      field: BedRooms
+      rule: when > 0
+    bathrooms:
+      source: characteristics
+      field: BathRooms + HalfBaths
+      rule: full + 0.5 x half, buildings with bedrooms; empty when both are blank or 0
+    stories:
+      source: characteristics
+      field: StoriesCnt
+      rule: 0 counts as empty
+    total_rooms:
+      source: characteristics
+      field: TotalRooms
+      rule: 0 counts as empty
+    grade:
+      source: characteristics
+      field: QualityClass
+      rule: whitespace trimmed
+    heating:
+      source: characteristics
+      field: Heating
+      rule: county codes as published; n/a counts as empty
+    cooling:
+      source: characteristics
+      field: CoolingCentralAC, CoolingEvaporative, CoolingRoomWall, CoolingWindow
+      rule: filled ones joined with ", "
+    garage_sqft:
+      source: characteristics
+      field: AttachGarageSF + DetachGarageSF
+      rule: 0 counts as empty
+    carport_sqft:
+      source: characteristics
+      field: CarportSF
+      rule: 0 counts as empty
+    pool:
+      source: characteristics
+      field: PoolSpa
+      rule: true when a code other than 0 or S (spa only) is set
+
+sales:
+  rows: priced sales (ConfirmedSalesPrice >= 100) from county.yaml sales_since on, of an Asmt in the tax roll
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    sale_date:
+      source: sales
+      field: SaleDate
+      rule: epoch milliseconds to date
+    sale_price:
+      source: sales
+      field: ConfirmedSalesPrice
+      rule: whole-deal price, already repeated on each parcel of a group sale
+    document_number:
+      source: sales
+      field: DocNum
+      rule: whitespace trimmed
+    num_parcels:
+      source: sales
+      field: IsGroupSale, DocNum, SaleDate
+      rule: 1 when IsGroupSale is 0; else the number of priced rows with the same DocNum and SaleDate, empty when only one is left

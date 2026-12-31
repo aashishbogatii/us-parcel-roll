@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import zlib
+from datetime import date
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -675,6 +676,58 @@ def test_sonoma_parser():
     assert b[1]["apn"] == "002011001000" and b[1]["building_type"] == "secondary (2 buildings)" and b[1]["building_sqft"] == 1034
     assert (b[0]["total_rooms"], b[0]["carport_sqft"], b[1]["carport_sqft"]) == (17, None, 240)
     assert [(x["sale_date"].isoformat(), x["sale_price"]) for x in s] == [("2023-05-01", 2700000), ("1999-12-15", 350000)]
+
+
+def test_mariposa_parser():
+    c = get_county("CA/mariposa")
+    day = lambda iso: int((date.fromisoformat(iso) - date(1970, 1, 1)).total_seconds() * 1000)
+    tables = {
+        "parcels": [{"OBJECTID": 1, "APN": "001020010000", "lon": -120.1, "lat": 37.6}],
+        "tax_roll": [{"OBJECTID": 1, "Asmt": "001020010000", "TRA": "051000", "Acres": "2.0", "Land": "100000",
+                      "Structure": "250000", "AddressStreet": "PO BOX 1"},
+                     {"OBJECTID": 2, "Asmt": "830000001000", "TRA": "051049", "Acres": "0", "Land": "0", "Structure": "5000",
+                      "AddressStreet": None}],
+        "situs": [{"OBJECTID": 2, "Asmt": "001020010000", "Sequence": "1", "AddressFull": "3154 GRANITE SPRINGS COULTERVILLE CA 95311"},
+                  {"OBJECTID": 1, "Asmt": "001020010000", "Sequence": "0", "AddressFull": "3152 GRANITE SPRINGS COULTERVILLE CA 95311"},
+                  {"OBJECTID": 3, "Asmt": "830000001000", "Sequence": "0", "AddressFull": "*UNASSIGNED* FISH CAMP CA 93623"}],
+        "exemptions": [{"OBJECTID": 1, "AsmtStatus": "A", "Asmt": "001020010000", "ExemptionCode": "E01", "MaximumAmt": "7000", "ExemptionPct": "1"},
+                       {"OBJECTID": 2, "AsmtStatus": "A", "Asmt": "830000001000", "ExemptionCode": "E17", "MaximumAmt": "999999999", "ExemptionPct": "1"}],
+        "characteristics": [
+            {"OBJECTID": 1, "Asmt": "001020010000", "BldgSeqNum": "1", "YearBuilt": "1998", "BuildingSize": "1657", "BedRooms": "3",
+             "BathRooms": "2", "HalfBaths": "1", "QualityClass": "D6.0A   ", "Heating": "FORCED", "CoolingCentralAC": "CentralAC   ",
+             "CoolingEvaporative": None, "CoolingRoomWall": None, "CoolingWindow": "Window", "AttachGarageSF": "400",
+             "DetachGarageSF": None, "PoolSpa": "C", "StoriesCnt": "1", "TotalRooms": "6.0", "UnitsCnt": None, "EffectiveYear": None, "CarportSF": None},
+            {"OBJECTID": 2, "Asmt": "001020010000", "BldgSeqNum": "2", "YearBuilt": "2005", "BuildingSize": "800", "BedRooms": "0",
+             "PoolSpa": "S", "Heating": "n/a"},
+            {"OBJECTID": 3, "Asmt": "001020010000", "BldgSeqNum": None, "LandSqFt": "87120"}],    # land row, no building
+        "sales": [
+            {"OBJECTID": 1, "Asmt": "001020010000", "IsGroupSale": "0", "SaleDate": day("2024-06-28"), "ConfirmedSalesPrice": "550000", "DocNum": "2024R1581   "},
+            {"OBJECTID": 2, "Asmt": "001020010000", "IsGroupSale": "1", "SaleDate": day("2021-03-01"), "ConfirmedSalesPrice": "612000", "DocNum": "2021R0100"},
+            {"OBJECTID": 3, "Asmt": "830000001000", "IsGroupSale": "1", "SaleDate": day("2021-03-01"), "ConfirmedSalesPrice": "612000", "DocNum": "2021R0100"},
+            {"OBJECTID": 4, "Asmt": "830000001000", "IsGroupSale": "1", "SaleDate": day("2022-01-05"), "ConfirmedSalesPrice": "90000", "DocNum": "2022R0001"},
+            {"OBJECTID": 5, "Asmt": "001020010000", "IsGroupSale": "0", "SaleDate": day("2019-05-01"), "ConfirmedSalesPrice": "300000", "DocNum": "2019R0001"},
+            {"OBJECTID": 6, "Asmt": "001020010000", "IsGroupSale": "0", "SaleDate": day("2023-02-05"), "ConfirmedSalesPrice": "1", "DocNum": "2023R0001"},
+            {"OBJECTID": 7, "Asmt": "830000001000", "IsGroupSale": "0", "SaleDate": day("2025-01-01"), "ConfirmedSalesPrice": "0", "DocNum": "2025ICONV"}],
+    }
+    for name, rows in tables.items():
+        pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / f"{name}.parquet")
+    c.module("parser").run(c)
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    a = {r["apn"]: r for r in read(c.curated("assessments"))}
+    b, s = read(c.curated("characteristics")), read(c.curated("sales"))
+    home, mh = p["001020010000"], p["830000001000"]
+    assert home["address"] == "3152 GRANITE SPRINGS COULTERVILLE CA 95311" and (home["lat"], home["lot_sqft"]) == (37.6, 87120)
+    assert mh["address"] is None and mh["lat"] is None and mh["lot_sqft"] is None and mh["tax_rate_area"] == "051049"
+    h = a["001020010000"]
+    assert (h["total_assessed_value"], h["homeowner_exemption"], h["other_exemption"], h["total_taxable_value"]) == (350000, 7000, 0, 343000)
+    assert (a["830000001000"]["other_exemption"], a["830000001000"]["total_taxable_value"]) == (5000, 0)    # full exemption, capped
+    assert [(x["building_number"], x["living_area_sqft"], x["building_sqft"]) for x in b] == [(1, 1657, None), (2, None, 800)]
+    assert (b[0]["bathrooms"], b[0]["grade"], b[0]["cooling"], b[0]["garage_sqft"], b[0]["pool"]) == (2.5, "D6.0A", "CentralAC, Window", 400, True)
+    assert b[1]["pool"] is False and b[1]["heating"] is None and b[1]["bedrooms"] is None
+    assert sorted((x["apn"], x["sale_date"].isoformat(), x["sale_price"], x["num_parcels"]) for x in s) == [
+        ("001020010000", "2021-03-01", 612000, 2), ("001020010000", "2024-06-28", 550000, 1),
+        ("830000001000", "2021-03-01", 612000, 2), ("830000001000", "2022-01-05", 90000, None)]    # group sale, other parcels missing
+    assert {x["document_number"] for x in s} >= {"2024R1581"}
 
 
 def test_sonoma_dates_before_1970():

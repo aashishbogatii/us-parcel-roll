@@ -1,0 +1,16 @@
+state: CA
+county: mariposa
+county_name: Mariposa County
+county_fips: "06043"
+year: 2026
+
+# Assessor's public parcel service: parcel layer + related tables, refreshed daily from the Assessor's export
+roll_url: https://services2.arcgis.com/wEula7SYiezXcdRv/ArcGIS/rest/services/Parcels_Public_View/FeatureServer
+layers:                         # raw/<name>.parquet <- layer id
+  parcels: 0
+  characteristics: 1
+  situs: 2
+  exemptions: 3
+  sales: 5
+  tax_roll: 6
+sales_since: 2020               # priced sales from this year on
