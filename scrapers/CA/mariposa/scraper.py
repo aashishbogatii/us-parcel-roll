@@ -7,6 +7,7 @@ import pyarrow.parquet as pq
 import requests
 
 from parcelroll.scrape import UA
+from scrapers.CA.megabyte import year_values  # noqa: F401  (roll-year check: Megabyte tax bill)
 
 TYPES = {"esriFieldTypeOID": pa.int64(), "esriFieldTypeInteger": pa.int64(), "esriFieldTypeSmallInteger": pa.int64(),
          "esriFieldTypeDouble": pa.float64(), "esriFieldTypeString": pa.string(), "esriFieldTypeDate": pa.int64()}

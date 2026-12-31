@@ -1,0 +1,127 @@
+"""Roll-year check for value sources without a year: a sample of curated values against a source that states the year.
+
+county.yaml year_check: url, sample (parcels to compare, default 30), delay (seconds between lookups, default 3).
+The county's scraper.py provides year_values(county, session, apn) -> {"year", "land_assessed_value",
+"improvement_assessed_value", "other_assessed_value", "exemptions"} for the county.yaml year, or for the year before
+when that one is not out yet; None when the source has no record of the parcel.
+
+Records of the county.yaml year: values must match (at most 10% of parcels may differ).
+Records of the year before (new roll out, bills not yet): unchanged parcels rise by one inflation factor
+(Prop 13, at most 2%), so most parcels must equal last year's value x one factor; equal to last year = old roll.
+Result: curated/.../year_check.json; its problems make the build not ready."""
+
+import json
+import statistics
+import time
+from datetime import datetime, timezone
+
+import duckdb
+import requests
+
+from parcelroll.scrape import UA
+
+FIELDS = ("land_assessed_value", "improvement_assessed_value", "other_assessed_value", "exemptions")
+VALUES = FIELDS[:3]
+MAX_DIFFER = 0.10      # share of parcels whose values may differ from a bill of the same year
+MIN_FACTOR = 0.60      # share of parcels that must follow the inflation factor
+FACTORS = (0.98, 1.02)
+
+
+def run(county):
+    sample, delay = county.get("year_check.sample", 30), county.get("year_check.delay", 3)
+    lookup = county.module("scraper").year_values
+    path = county.curated("assessments").as_posix()
+    candidates = duckdb.sql(f"""
+        SELECT apn, coalesce(land_assessed_value, 0), coalesce(improvement_assessed_value, 0),
+               coalesce(other_assessed_value, 0),
+               coalesce(homeowner_exemption, 0) + coalesce(home_improvement_exemption, 0) + coalesce(other_exemption, 0)
+        FROM read_parquet('{path}') WHERE total_assessed_value > 0 ORDER BY random() LIMIT {sample * 3}""").fetchall()
+    s = requests.Session()
+    s.headers["User-Agent"] = UA
+    parcels, error = [], None
+    for apn, *ours in candidates:
+        if len(parcels) >= sample:
+            break
+        try:
+            theirs = lookup(county, s, apn)
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"[:300]
+            break
+        time.sleep(delay)
+        if theirs is not None:    # no record there (exempt, unbilled): try another parcel
+            parcels.append({"apn": apn, "year": theirs["year"], "ours": dict(zip(FIELDS, ours)),
+                            "theirs": {f: theirs[f] for f in FIELDS}})
+    return write(county, parcels, error)
+
+
+def close(a, b):
+    return abs(a - b) <= 0.5
+
+
+def at_factor(p, f):
+    """Every value equals last year's x f, within rounding of each component to the dollar."""
+    return all(abs(p["ours"][k] - p["theirs"][k] * f) <= 2 for k in VALUES)
+
+
+def factor(parcels):
+    """The inflation factor most parcels share (median land ratio of parcels whose land and improvements rose alike)."""
+    ratios = []
+    for p in parcels:
+        o, t = p["ours"], p["theirs"]
+        if t["land_assessed_value"] > 0:
+            r = o["land_assessed_value"] / t["land_assessed_value"]
+            if FACTORS[0] <= r <= FACTORS[1] and r != 1 and (t["improvement_assessed_value"] == 0 or abs(
+                    o["improvement_assessed_value"] / t["improvement_assessed_value"] - r) < 0.0005):
+                ratios.append(r)
+    return round(statistics.median(ratios), 5) if ratios else None
+
+
+def evaluate(county, parcels):
+    """-> (stage, summary, problems)"""
+    same = [p for p in parcels if p["year"] == county.year]
+    prior = [p for p in parcels if p["year"] == county.year - 1]
+    other = [p for p in parcels if p not in same and p not in prior]
+    problems = [f"{len(other)} parcels show roll year {sorted({p['year'] for p in other})}"] if other else []
+    if len(same) >= len(prior):
+        differ = [p["apn"] for p in same if not all(close(p["ours"][k], p["theirs"][k]) for k in FIELDS)]
+        if same and len(differ) > MAX_DIFFER * len(same):
+            problems.append(f"values differ from the {county.year} records on {len(differ)} of {len(same)} parcels "
+                            f"({', '.join(differ[:10])})")
+        return "same_year", {"compared": len(same), "differ": len(differ)}, problems
+    unchanged = [p for p in prior if all(close(p["ours"][k], p["theirs"][k]) for k in VALUES)]
+    f = factor(prior)
+    following = [p for p in prior if f and at_factor(p, f)]
+    summary = {"compared": len(prior), "unchanged": len(unchanged), "factor": f, "at_factor": len(following)}
+    if len(unchanged) >= MIN_FACTOR * len(prior):
+        problems.append(f"values equal the {county.year - 1} records on {len(unchanged)} of {len(prior)} parcels: "
+                        f"the source still holds the {county.year - 1} roll")
+    elif len(following) < MIN_FACTOR * len(prior):
+        problems.append(f"{county.year - 1} records only: {len(following)} of {len(prior)} parcels follow one inflation "
+                        f"factor ({f}); not shown to be the {county.year} roll")
+    return "prior_year_factor", summary, problems
+
+
+def write(county, parcels, error=None):
+    sample = county.get("year_check.sample", 30)
+    stage, summary, problems = evaluate(county, parcels)
+    if error:
+        problems.insert(0, f"year check stopped: {error}")
+    if len(parcels) < sample:
+        problems.insert(0, f"{len(parcels)} of {sample} parcels checked")
+    problems = [f"year check: {p}" for p in problems]
+    out = {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "year": county.year,
+           "url": county.get("year_check.url"), "stage": stage, **summary, "passed": not problems,
+           "problems": problems, "parcels": parcels}
+    (county.folder("curated") / "year_check.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    print(f"  year check ({stage}): {json.dumps(summary)} -> {'passed' if not problems else 'FAILED: ' + '; '.join(problems)}")
+    return out
+
+
+def problems(county):
+    """Manifest problems from year_check.json; none when the county has no year_check block."""
+    if not county.get("year_check"):
+        return []
+    path = county.folder("curated") / "year_check.json"
+    if not path.exists():
+        return ["no year check (run parse again)"]
+    return json.loads(path.read_text(encoding="utf-8"))["problems"]

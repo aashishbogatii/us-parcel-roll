@@ -14,3 +14,9 @@ layers:                         # raw/<name>.parquet <- layer id
   sales: 5
   tax_roll: 6
 sales_since: 2020               # priced sales from this year on
+
+year_check:                     # the service has no roll year: sample against the Megabyte tax bill, which names it
+  url: https://apps.mptsweb.com/TaxBillv2/Default.aspx
+  megabyte: mariposa
+  sample: 30
+  delay: 2

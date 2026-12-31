@@ -1,0 +1,116 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  ccmap: CCMAP Assessment Parcels layer (Contra Costa County Assessor's Office data), gis.cccounty.us/arcgis/rest/services/CCMAP/Assessment_Parcels_ArcPro/MapServer/0
+  county_yaml: scrapers/CA/contra_costa/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN of 9 digits (placeholders such as 147400xxx and blanks dropped); first row with values kept per APN
+  fields:
+    apn:
+      source: ccmap
+      field: APN
+    apn_source:
+      source: ccmap
+      field: parcel_dashes
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: ccmap
+      field: full_address_display
+      rule: empty when S_STR_NBR is blank (NO ADDRESS)
+    lat:
+      source: ccmap
+      field: polygon centroid y (WGS84, largest ring)
+      rule: empty outside lat 37.6-38.2 / lon -122.5 to -121.4 (broken shapes)
+    lon:
+      source: ccmap
+      field: polygon centroid x
+      rule: as lat
+    lot_sqft:
+      source: ccmap
+      field: TOT_AREA
+      fallback: ACREAGE x 43560, rounded
+      rule: 0 counts as empty
+    land_use_code:
+      source: ccmap
+      field: USE_CODE
+    land_use:
+      source: ccmap
+      field: Description
+    tax_rate_area:
+      source: ccmap
+      field: TRA
+
+assessments:
+  rows: one per parcel with LAND_VALUE or IMP_VAL; roll year checked against the tax portal (year_check.json)
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: ccmap
+      field: LAND_VALUE
+    improvement_assessed_value:
+      source: ccmap
+      field: IMP_VAL
+    other_assessed_value:
+      source: ccmap
+      field: PER_PRPTY
+    total_assessed_value:
+      source: ccmap
+      rule: LAND_VALUE + IMP_VAL + PER_PRPTY (blank counts as 0)
+    homeowner_exemption:
+      source: ccmap
+      field: XMP_AMT1, XMP_AMT2
+      rule: amounts whose XMP_CODE1 / XMP_CODE2 is HO (multi-unit parcels carry several)
+    other_exemption:
+      source: ccmap
+      field: XMP_AMT1, XMP_AMT2
+      rule: amounts with any other code (DV, WE, RE, ...), summed
+    total_taxable_value:
+      source: ccmap
+      rule: total assessed - homeowner - other exemption, not below 0
+
+characteristics:
+  rows: one per parcel with a year built, living area or building area
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    building_number:
+      source: ccmap
+      rule: always 1 (one summary per parcel)
+    year_built:
+      source: ccmap
+      field: YR_HS_BLT
+      fallback: YR_BUILT (non-residential)
+      rule: years before 1800 count as empty
+    living_area_sqft:
+      source: ccmap
+      field: TLA
+      rule: 0 counts as empty
+    building_sqft:
+      source: ccmap
+      field: BLDG_SQFT
+      rule: 0 counts as empty

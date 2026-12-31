@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 
 import duckdb
 
+from parcelroll import yearcheck
+
 MIN_COMPLETE = 99.0    # % of the parcel list fetched before a build counts as ready (county.yaml publish.min_complete)
 
 
@@ -44,6 +46,7 @@ def run(county, fields):
         if not rows:
             problems.append(f"{name} is empty")
     problems += apn_problems(folder, files)
+    problems += yearcheck.problems(county)
 
     scrape, path = None, county.raw_dir / "scrape.json"
     if path.exists():

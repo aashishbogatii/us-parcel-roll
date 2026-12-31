@@ -8,7 +8,7 @@ import argparse
 
 import duckdb
 
-from parcelroll import manifest, profile, schema
+from parcelroll import manifest, profile, schema, yearcheck
 from parcelroll.config import get_county, load_env
 
 
@@ -53,6 +53,8 @@ def parse(county):
     if county.curated("parcels").exists():    # the only curated file with lat / lon
         copy_parcel_columns(county)
         sort_by_location(county.curated("parcels"))
+    if county.get("year_check"):
+        yearcheck.run(county)
     check(county)
 
 

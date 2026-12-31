@@ -1,0 +1,16 @@
+state: CA
+county: contra_costa
+county_name: Contra Costa County
+county_fips: "06013"
+year: 2026
+
+# CCMAP Assessment Parcels layer (Assessor's Office data, no roll-year field)
+roll_url: https://gis.cccounty.us/arcgis/rest/services/CCMAP/Assessment_Parcels_ArcPro/MapServer/0
+
+scrape:
+  concurrency: 4                # parallel page requests
+
+year_check:                     # sample of curated values against the tax portal, which states the roll year
+  url: https://taxcolp.cccttc.us/api/lookup/apn
+  sample: 30
+  delay: 5                      # seconds between lookups; the portal refuses quick repeated lookups

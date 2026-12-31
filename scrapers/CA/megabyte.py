@@ -136,6 +136,39 @@ def scrape(county, limit=None):
     scrape_parcels(county, parcel_list(county), fetch, limit=limit)
 
 
+# --- roll-year check: HTML tax bill, which names the fiscal year (parcelroll/yearcheck.py)
+
+BILL_URL = "https://apps.mptsweb.com/TaxBillv2/Default.aspx"
+BILL_FIELDS = ["ASMT", "FiscalYearFrom", "BilMarketLandValue", "BilFixedImprValue", "BilGrowingImprValue",
+               "BilStructuralImprValue", "BilPersonalPropValue", "BilPersonalPropMHValue", "BilledExemptionAmt1",
+               "BilledExemptionAmt2"]
+BILL_SPAN = re.compile(r'id="(' + "|".join(BILL_FIELDS) + r')"[^>]*>([^<]*)<')
+
+
+def bill_values(page, apn):
+    """Tax bill HTML -> yearcheck values, or None without a bill of this parcel."""
+    v = dict(BILL_SPAN.findall(page))
+    if v.get("ASMT", "").replace("-", "") != apn or not (v.get("FiscalYearFrom") or "").isdigit():
+        return None    # no bill, or another parcel's bill
+    billed = lambda name: number(v.get(f"Bil{name}")) or 0.0
+    return {"year": int(v["FiscalYearFrom"]), "land_assessed_value": billed("MarketLandValue"),
+            "improvement_assessed_value": billed("StructuralImprValue") + billed("GrowingImprValue"),
+            "other_assessed_value": billed("FixedImprValue") + billed("PersonalPropValue") + billed("PersonalPropMHValue"),
+            "exemptions": -sum(number(v.get(f"BilledExemptionAmt{i}")) or 0.0 for i in (1, 2))}    # billed as negatives
+
+
+def year_values(county, s, apn):
+    """Bill of the county.yaml year, or of the year before when that one is not out; None without a bill."""
+    name = county.get("year_check.megabyte") or county.get("megabyte")
+    for year in (county.year, county.year - 1):
+        r = s.get(BILL_URL, timeout=60, params={"County": name, "Asmt": apn, "TaxYear": year, "RollCat": "CS",
+                                                "RollYr": "", "RollType": "S", "DisplayType": "HTML"})
+        r.raise_for_status()
+        if (values := bill_values(r.text, apn)) is not None:
+            return values
+    return None
+
+
 # --- parse: raw.db + parcels.parquet -> parcels, assessments, characteristics
 
 def number(text):

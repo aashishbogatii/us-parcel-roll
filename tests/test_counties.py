@@ -894,3 +894,88 @@ def test_watch_stalled_and_moving_again(tmp_path, sent):
     (logs / "CA_yolo.log").write_text("  600/66,058\n", encoding="utf-8")
     watch.main()
     assert sent[-1] == ("Yolo County, CA: run active again", "default")
+
+
+def year_parcel(apn, year, ours, theirs):
+    keys = ("land_assessed_value", "improvement_assessed_value", "other_assessed_value", "exemptions")
+    return {"apn": apn, "year": year, "ours": dict(zip(keys, ours)), "theirs": dict(zip(keys, theirs))}
+
+
+def test_year_check_same_year_and_prior_year_factor():
+    from parcelroll import yearcheck
+    c = get_county("CA/contra_costa")
+    match = [year_parcel(f"{i}", 2026, (1000 + i, 5000, 0, 7000), (1000 + i, 5000, 0, 7000)) for i in range(9)]
+    out = yearcheck.write(c, match + [year_parcel("9", 2026, (1, 2, 0, 0), (3, 4, 0, 0))])    # 1 of 10 differs: allowed
+    assert out["stage"] == "same_year" and out["differ"] == 1 and out["problems"] == ["year check: 10 of 30 parcels checked"]
+    many = [year_parcel(f"{i}", 2026, (100, 200, 0, 0), (100, 200, 0, 0)) for i in range(26)] + [
+        year_parcel(f"x{i}", 2026, (1, 2, 0, 0), (3, 4, 0, 0)) for i in range(4)]
+    assert yearcheck.write(c, many)["problems"][0].startswith("year check: values differ from the 2026 records on 4 of 30")
+
+    grown = [year_parcel(f"{i}", 2025, (round(100000 * 1.02) + i * 102, 204000, 0, 7000), (100000 + i * 100, 200000, 0, 7000))
+             for i in range(25)]
+    sold = [year_parcel(f"s{i}", 2025, (300000, 500000, 0, 0), (90000, 100000, 0, 0)) for i in range(5)]
+    out = yearcheck.write(c, grown + sold)    # new roll, bills not out: most parcels at 2025 x 1.02
+    assert (out["stage"], out["factor"], out["at_factor"], out["passed"]) == ("prior_year_factor", 1.02, 25, True)
+    old = [year_parcel(f"{i}", 2025, (100000, 200000, 0, 7000), (100000, 200000, 0, 7000)) for i in range(30)]
+    assert "still holds the 2025 roll" in yearcheck.write(c, old)["problems"][0]
+    mixed = [year_parcel(f"{i}", 2025, (100000 + i * 7919, 200000, 0, 0), (100000, 200000, 0, 0)) for i in range(30)]
+    assert "not shown to be the 2026 roll" in yearcheck.write(c, mixed)["problems"][0]
+    assert yearcheck.problems(c) == yearcheck.write(c, mixed)["problems"]
+
+
+def test_megabyte_bill_values():
+    from scrapers.CA.megabyte import bill_values
+    page = ('<span id="ASMT">001-011-005-000</span><span id="FiscalYearFrom">2026</span>'
+            '<span id="BilMarketLandValue">$120,000</span><span id="BilStructuralImprValue">300,000</span>'
+            '<span id="BilGrowingImprValue">5,000</span><span id="BilFixedImprValue">1,000</span>'
+            '<span id="BilPersonalPropValue"></span><span id="BilledExemptionAmt1">-7,000</span>')
+    assert bill_values(page, "001011005000") == {"year": 2026, "land_assessed_value": 120000, "improvement_assessed_value": 305000,
+                                                 "other_assessed_value": 1000, "exemptions": 7000}
+    assert bill_values(page, "001011006000") is None and bill_values("<title>Error Page</title>", "001011005000") is None
+
+
+def test_contra_costa_parser_and_tax_portal():
+    c = get_county("CA/contra_costa")
+    base = dict.fromkeys(["S_STR_NBR", "full_address_display", "TOT_AREA", "ACREAGE", "XMP_CODE1", "XMP_AMT1", "XMP_CODE2",
+                          "XMP_AMT2", "YR_HS_BLT", "YR_BUILT", "TLA", "BLDG_SQFT", "PER_PRPTY", "Description", "TRA"])
+    rows = [{**base, "OBJECTID": 1, "APN": "510081048", "parcel_dashes": "510-081-048", "S_STR_NBR": "5084",
+             "full_address_display": "5084 COLUMBIA AVE, RICHMOND", "lat": 37.95, "lon": -122.33, "TOT_AREA": 6300,
+             "USE_CODE": 11, "Description": "Single Family", "TRA": "08063", "LAND_VALUE": 24619, "IMP_VAL": 101128,
+             "PER_PRPTY": 0, "XMP_CODE1": "HO", "XMP_AMT1": 7000, "XMP_AMT2": 0, "YR_HS_BLT": "1977", "TLA": "1415"},
+            {**base, "OBJECTID": 2, "APN": "189170009", "parcel_dashes": "189-170-009", "lat": 53.1, "lon": -171.2,
+             "ACREAGE": 1.5, "USE_CODE": 29, "LAND_VALUE": 1000000, "IMP_VAL": 2000000, "PER_PRPTY": 5000,
+             "XMP_CODE1": "HO", "XMP_AMT1": 14000, "XMP_CODE2": "DV", "XMP_AMT2": 65708, "YR_BUILT": "1985", "BLDG_SQFT": 9000},
+            {**base, "OBJECTID": 3, "APN": "147400xxx", "parcel_dashes": None, "lat": None, "lon": None, "USE_CODE": None,
+             "LAND_VALUE": None, "IMP_VAL": None},
+            {**base, "OBJECTID": 4, "APN": "510081048", "parcel_dashes": "510-081-048", "lat": 37.95, "lon": -122.33,
+             "USE_CODE": 11, "LAND_VALUE": None, "IMP_VAL": None, "YR_HS_BLT": "149"}]    # duplicate polygon without values
+    pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
+    c.module("parser").run(c)
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    a = {r["apn"]: r for r in read(c.curated("assessments"))}
+    b = {r["apn"]: r for r in read(c.curated("characteristics"))}
+    assert set(p) == {"510081048", "189170009"} and p["510081048"]["address"] == "5084 COLUMBIA AVE, RICHMOND"
+    assert (p["510081048"]["lot_sqft"], p["189170009"]["lot_sqft"], p["189170009"]["lat"], p["189170009"]["address"]) == (6300, 65340, None, None)
+    h, m = a["510081048"], a["189170009"]
+    assert (h["total_assessed_value"], h["homeowner_exemption"], h["total_taxable_value"]) == (125747, 7000, 118747)
+    assert (m["other_assessed_value"], m["homeowner_exemption"], m["other_exemption"]) == (5000, 14000, 65708)
+    assert (b["510081048"]["year_built"], b["510081048"]["living_area_sqft"], b["189170009"]["building_sqft"]) == (1977, 1415, 9000)
+
+    class Response:
+        def __init__(self, status, body=None):
+            self.status_code, self.body = status, body
+        def raise_for_status(self):
+            assert self.status_code == 200
+        def json(self):
+            return self.body
+
+    class Session:
+        def get(self, url, params, timeout):
+            if params["apn"] == "560270011":
+                return Response(404)
+            return Response(200, {"assessment": {"assessmentYear": "2026-2027", "land": "24,619.00", "improvements": "101,128.00",
+                                                 "personalProperty": "0.00", "homeownerExemption": "7,000.00", "otherExemptions": "0.00"}})
+    lookup = c.module("scraper").year_values
+    assert lookup(c, Session(), "510081048") == {"year": 2026, "land_assessed_value": 24619, "improvement_assessed_value": 101128,
+                                                 "other_assessed_value": 0, "exemptions": 7000}
+    assert lookup(c, Session(), "560270011") is None

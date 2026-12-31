@@ -21,3 +21,8 @@ megabyte: eldorado              # Assessor print view common1.mptsweb.com/mbap/e
 
 scrape:
   rate: 5                       # requests/s; ~6/s per county sustained (median response 0.8 s); limits apply per county
+
+year_check:                     # Assessor print view has no roll year: sample against the tax bill, which names it
+  url: https://apps.mptsweb.com/TaxBillv2/Default.aspx
+  sample: 30
+  delay: 2

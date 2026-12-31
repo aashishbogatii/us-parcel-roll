@@ -1,0 +1,50 @@
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
+assessment:
+  used:
+    - name: CCMAP Assessment Parcels layer
+      url: https://gis.cccounty.us/arcgis/rest/services/CCMAP/Assessment_Parcels_ArcPro/MapServer/0
+      notes: copyright Contra Costa County Assessor's Office; "legacy CCMap parcels layer, will be replaced"; 387,992 rows; LAND_VALUE, IMP_VAL, PER_PRPTY, XMP_CODE1/AMT1, XMP_CODE2/AMT2; no roll-year field. 16 of 17 billed parcels matched the 2026-2027 tax portal values exactly (2026-12-31); latest deed 2026-09-30
+  other:
+    - name: Tax portal lookup (GovHub)
+      url: https://taxcolp.cccttc.us/api/lookup/apn?apn={apn}
+      notes: JSON with assessmentYear, land, improvements, personal property, exemptions, net, installments; HTTP 403 after ~15 quick lookups; used only for the roll-year sample check (5 s apart)
+    - name: ParcelQuest Lite
+      url: https://www.contracosta.ca.gov/4650/ParcelQuest-Disclaimer
+      notes: user agreement; 50 searches and 25 maps per month
+    - name: Assessor ArcGIS folder
+      url: https://gis.cccounty.us/arcgis/rest/services/Assessor
+      notes: token required; not used
+
+parcels:
+  used:
+    - name: CCMAP Assessment Parcels layer
+      url: https://gis.cccounty.us/arcgis/rest/services/CCMAP/Assessment_Parcels_ArcPro/MapServer/0
+      notes: APN (9 digits) + parcel_dashes, situs, TRA, USE_CODE + Description, TOT_AREA, ACREAGE, deed number and date; no centroid support, so centroids come from simplified polygons
+  other:
+    - name: Monthly Assessor parcel file
+      url: https://gis.cccounty.us/Downloads/Assessor/Parcels_Public_November2026.zip
+      notes: 42 MB, posted 2026-12-01; name changes monthly; not opened
+    - name: CCMAP Parcel Viewer (Experience Builder)
+      url: https://ccmap.cccounty.us/
+      notes: reads the Assessment Parcels layer
+    - name: San Ramon enCodePlus parcels
+      url: https://gis.sanramon.ca.gov/server/rest/services/enCodePlus/Parcels/MapServer
+      notes: Assessor data for San Ramon only
+
+characteristics:
+  used:
+    - name: CCMAP Assessment Parcels layer
+      url: https://gis.cccounty.us/arcgis/rest/services/CCMAP/Assessment_Parcels_ArcPro/MapServer/0
+      notes: TLA (living area), YR_HS_BLT (residential year built), YR_BUILT + BLDG_SQFT (non-residential), GR_LND_AR (not used, no definition); no beds or baths
+
+sales:
+  other:
+    - name: CCMAP Assessment Parcels layer
+      url: https://gis.cccounty.us/arcgis/rest/services/CCMAP/Assessment_Parcels_ArcPro/MapServer/0
+      notes: latest deed number and date only, no price; no sales file
+
+tax:
+  other:
+    - name: Tax portal lookup (GovHub)
+      url: https://taxcolp.cccttc.us/lookup/
+      notes: installments and bill links per APN; rate limited
