@@ -15,6 +15,16 @@ from parcelroll.config import CURATED_SCHEMA, REPO_ROOT, get_county
 @pytest.fixture(autouse=True)
 def data_root(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("NTFY_TOPIC", "")
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    """Notifications as (title, priority) instead of posting them."""
+    from parcelroll import notify
+    out = []
+    monkeypatch.setattr(notify, "send", lambda title, message, priority="default", tags="": out.append((title, priority)))
+    return out
 
 
 stm = lambda **files: {name: {"rows": "", "fields": {col: {"source": "x"} for col in cols}} for name, cols in files.items()}
@@ -554,7 +564,7 @@ def test_cook_parser():
     assert sales[0]["document_number"] == "2512110008" and sales[0]["deed_type"] == "Trustee"
 
 
-def test_scrape_parcels_stops_when_site_is_down(monkeypatch, capsys):
+def test_scrape_parcels_stops_when_site_is_down(monkeypatch, capsys, sent):
     """3 consecutive batches with 50%+ errors stop the run with a warning."""
     monkeypatch.setattr(scrape, "PAUSE", 0)
     c = get_county("CA/san_diego")
@@ -569,10 +579,11 @@ def test_scrape_parcels_stops_when_site_is_down(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "3 batches in a row with 50%+ errors; stopping" in out and "WARNING: 200 parcels not fetched" in out
     assert len(calls) == 600    # first run + 2 retry rounds, then stopped (no 3rd retry round)
+    assert sent == [("CA/san_diego scrape stopped", "urgent")]
 
 
 
-def test_scrape_parcels_waits_out_a_block(monkeypatch, capsys):
+def test_scrape_parcels_waits_out_a_block(monkeypatch, capsys, sent):
     """A block that lasts several pauses lowers the rate once, keeps retrying, and finishes when it lifts."""
     monkeypatch.setattr(scrape, "PAUSE", 0.1)
     c = get_county("CA/san_diego")
@@ -589,6 +600,7 @@ def test_scrape_parcels_waits_out_a_block(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "then 140.0 req/s" in out and "then 98.0" not in out    # rate lowered once, not per pause
     assert "stopping" not in out
+    assert sent == [("CA/san_diego blocked", "high"), ("CA/san_diego resumed", "default")]    # one message per block
     assert sqlite3.connect(c.raw_dir / "raw.db").execute("SELECT count(*) FROM raw WHERE status = 'ok'").fetchone()[0] == 100
 
 
@@ -804,3 +816,28 @@ def test_stm_files(tmp_path):
                 assert set(m) <= {"source", "field", "rule", "fallback"} and m["source"] in sources, (c.id, name, col)
     path = stm_book.write(tmp_path / "stm.xlsx")
     assert load_workbook(path).sheetnames == ["overview"] + [f"{c.state} {c.county}" for c in counties]
+
+
+def test_notify_without_topic_sends_nothing(monkeypatch):
+    from parcelroll import notify
+    monkeypatch.setattr(notify.requests, "post", lambda *a, **k: pytest.fail("posted"))
+    assert notify.send("title", "message") is None
+
+
+def test_watch_stalled_and_moving_again(tmp_path, sent):
+    import os
+    import time
+    from parcelroll import watch
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "CA_yolo.log").write_text("== CA/yolo year=2026 started 2026-12-30 04:58\n  300/66,058\n", encoding="utf-8")
+    (logs / "CA_tulare.log").write_text("== CA/tulare year=2026 started x\n== CA/tulare done x\n", encoding="utf-8")
+    old = time.time() - 3600
+    for log in logs.iterdir():
+        os.utime(log, (old, old))
+    watch.main()
+    watch.main()    # one message per stall
+    assert sent == [("CA_yolo stalled", "urgent")]
+    (logs / "CA_yolo.log").write_text("  600/66,058\n", encoding="utf-8")
+    watch.main()
+    assert sent[-1] == ("CA_yolo moving again", "default")

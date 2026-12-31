@@ -1,11 +1,13 @@
 """python run.py --state IL --county cook: parcels, scrape, parse; logs to <DATA_ROOT>/logs/."""
 
 import argparse
+import json
 import subprocess
 import sys
 import traceback
 from datetime import datetime
 
+from parcelroll import notify
 from parcelroll.config import data_root, get_county, load_env
 
 
@@ -23,14 +25,30 @@ class Tee:
             s.flush()
 
 
+FAILED = []
+
+
 def step(name, fn):
     print(f"-- {name} ({datetime.now():%Y-%m-%d %H:%M})", flush=True)
     try:
         fn()
         return True
-    except Exception:
+    except Exception as e:
         print(f"ERROR in {name}:\n{traceback.format_exc()}", flush=True)
+        FAILED.append(f"{name}: {type(e).__name__}: {e}"[:300])
         return False
+
+
+def report(county):
+    """Notify how the run ended: failed step, NOT READY problems, or READY."""
+    path = county.folder("curated") / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if FAILED:
+        notify.send(f"{county.id} failed", "\n".join(FAILED), "urgent", "x")
+    elif not manifest.get("ready"):
+        notify.send(f"{county.id} finished, NOT READY", "; ".join(manifest.get("problems", ["no manifest"])), "high", "warning")
+    else:
+        notify.send(f"{county.id} finished, READY", "Ready to upload.", "default", "white_check_mark")
 
 
 def parse(county):
@@ -38,10 +56,12 @@ def parse(county):
     cmd = [sys.executable, "-X", "utf8", "-u", "-m", "parcelroll", "parse", county.id, "--year", str(county.year)]
     with subprocess.Popen(cmd, cwd=county.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8", errors="replace") as p:
+        last = ""
         for line in p.stdout:
             print(line, end="", flush=True)
+            last = line.strip() or last
     if p.returncode:
-        raise RuntimeError(f"parse exited with code {p.returncode}")
+        raise RuntimeError(f"parse exited with code {p.returncode}: {last}")
 
 
 def main():
@@ -68,6 +88,7 @@ def main():
         parsed = step("parse", lambda: parse(county))
         ok = scraped and parsed
     print(f"== {county.id} {'done' if ok else 'finished with errors'} {datetime.now():%Y-%m-%d %H:%M}", flush=True)
+    report(county)
     sys.exit(0 if ok else 1)
 
 
