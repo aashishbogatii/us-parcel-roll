@@ -1,0 +1,17 @@
+state: CA
+county: ventura
+county_name: Ventura County
+county_fips: "06111"
+year: 2026
+
+# County parcel layer with the Assessor's land and improvement values (no roll-year field)
+roll_url: https://maps.ventura.org/arcgis/rest/services/SDs/AerialOverlays/FeatureServer/5
+coords_url: https://maps.ventura.org/arcgis/rest/services/DataDownloads/CommonData/FeatureServer/2    # apn10, lat, lon
+
+scrape:
+  concurrency: 4                # parallel page requests
+
+year_check:                     # sample against the Assessor property search ("Value data is as of January 1, <year>")
+  url: https://assessor.venturacounty.gov/assessor-data/property-search/
+  sample: 30
+  delay: 3.5                    # the property search allows about 20 lookups a minute

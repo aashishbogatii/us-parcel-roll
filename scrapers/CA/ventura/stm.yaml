@@ -1,0 +1,68 @@
+# Source-to-target mapping: where each curated column comes from. The fields under each file are the columns this
+# county provides (declared); fields.parquet checks them against the data. Excel view: python -m parcelroll stm
+sources:
+  parcel_layer: County parcel layer with the Assessor's values, maps.ventura.org/arcgis/rest/services/SDs/AerialOverlays/FeatureServer/5
+  coords_layer: County parcel download layer (apn10, lat, lon), maps.ventura.org/arcgis/rest/services/DataDownloads/CommonData/FeatureServer/2
+  county_yaml: scrapers/CA/ventura/county.yaml
+  parcels: curated parcels.parquet, joined by apn
+
+parcels:
+  rows: one per APN10 (10 digits) with an APN_SUFFIX; first row with values kept per APN10
+  fields:
+    apn:
+      source: parcel_layer
+      field: APN10
+    apn_source:
+      source: parcel_layer
+      field: APN10
+      rule: dashed 3-1-3-3 (001-0-200-035), the Assessor's written form
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcel_layer
+      field: SITUS
+      rule: repeated spaces collapsed (street only; the layer has no city)
+    lat:
+      source: coords_layer
+      field: lat
+      rule: joined by apn10
+    lon:
+      source: coords_layer
+      field: lon
+      rule: joined by apn10
+    lot_sqft:
+      source: parcel_layer
+      field: ACREAGE
+      rule: acres x 43560, rounded; 0 counts as empty
+    tax_rate_area:
+      source: parcel_layer
+      field: TRA
+    neighborhood:
+      source: parcel_layer
+      field: NGH
+
+assessments:
+  rows: one per parcel with L_V or I_V; roll year checked against the Assessor property search (year_check.json)
+  fields:
+    apn:
+      source: parcels
+      field: apn
+    apn_source:
+      source: parcels
+      field: apn_source
+    county_fips:
+      source: county_yaml
+      field: county_fips
+    address:
+      source: parcels
+      field: address
+    land_assessed_value:
+      source: parcel_layer
+      field: L_V
+    improvement_assessed_value:
+      source: parcel_layer
+      field: I_V
+    total_assessed_value:
+      source: parcel_layer
+      rule: L_V + I_V (blank counts as 0); the layer has no personal property, fixtures or exemptions

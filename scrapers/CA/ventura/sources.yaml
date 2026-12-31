@@ -1,0 +1,44 @@
+# Data sources per category: used (feeds the pipeline) and other (found, not used). Documentation only; runtime config is county.yaml.
+assessment:
+  used:
+    - name: County parcel layer (SDs/AerialOverlays, 1:24000 parcels)
+      url: https://maps.ventura.org/arcgis/rest/services/SDs/AerialOverlays/FeatureServer/5
+      notes: 268,233 rows / 261,048 APN10; L_V (land), I_V (improvements) as text; no roll year, personal property, fixtures or exemptions; maxRecordCount 1000. 19 of 19 land values matched the Assessor property search for 2026 (2026-12-31)
+  other:
+    - name: Assessor property search
+      url: https://assessor.venturacounty.gov/assessor-data/property-search/
+      notes: POST apn (10 digits) + page token from the GET; "Value data is as of January 1, 2026"; land, improvement, personal property, trade fixtures, trees & vines, mineral rights, total, exemptions (one total), net; base year, document number and date, use description, zoning. About 20 lookups a minute (HTTP 429 beyond; answers again ~60 s after a 429; no Retry-After); full roll ~9.3 days. Used for the roll-year check. The page asks for a public records request for larger amounts of data
+    - name: Roll Data (assessment roll summaries)
+      url: https://assessor.venturacounty.gov/assessor-data/roll-data/
+      notes: one-page roll totals per year and city (PDF); no parcel data
+
+parcels:
+  used:
+    - name: County parcel layer (SDs/AerialOverlays)
+      url: https://maps.ventura.org/arcgis/rest/services/SDs/AerialOverlays/FeatureServer/5
+      notes: APN10, APN_SUFFIX, SITUS (street only), TRA, ACREAGE, NGH, DOC_NR / DOC_DT / DOC_TYPE, tract / block / lot, CL (class, 14% filled), VIEW_, TRAFFIC, NUIS
+    - name: County parcel download layer (DataDownloads/CommonData)
+      url: https://maps.ventura.org/arcgis/rest/services/DataDownloads/CommonData/FeatureServer/2
+      notes: apn, apn10, lat, lon for 268,233 parcels
+  other:
+    - name: Master Address Points
+      url: https://maps.ventura.org/arcgis/rest/services/DataDownloads/Address/FeatureServer/0
+      notes: addresses with apn; not used
+
+characteristics:
+  other:
+    - name: Assessor property search
+      url: https://assessor.venturacounty.gov/assessor-data/property-search/
+      notes: total living area, year built, bedrooms, bathrooms, garage / carport / balcony / patio / porch area, pool area, lot size, acreage, lot width / depth, manufactured home and park data; ~9.3 days for the whole roll at the site's limit; to decide later
+    - name: County parcel layer (SDs/AerialOverlays)
+      url: https://maps.ventura.org/arcgis/rest/services/SDs/AerialOverlays/FeatureServer/5
+      notes: SQ_FT_I (living area, matches the Assessor), QC (quality class), 218k parcels; not used yet
+    - name: Building Footprints
+      url: https://maps.ventura.org/arcgis/rest/services/DataDownloads/CommonData/FeatureServer/0
+      notes: footprints with apn; not Assessor data
+
+sales:
+  other:
+    - name: Assessor property search / parcel layer
+      url: https://assessor.venturacounty.gov/assessor-data/property-search/
+      notes: document number and date only, no price; no sales file

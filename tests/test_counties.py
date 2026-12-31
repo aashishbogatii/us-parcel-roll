@@ -1008,3 +1008,28 @@ def test_fresno_parser_and_lookup():
     assert lookup(prop8) == {"year": 2026, "land_assessed_value": 60000, "improvement_assessed_value": 260000,
                              "other_assessed_value": 1500, "exemptions": 7000}
     assert lookup("No Results Found") is None
+
+
+def test_ventura_parser_and_search():
+    c = get_county("CA/ventura")
+    base = dict.fromkeys(["SITUS", "ACREAGE", "TRA", "NGH", "L_V", "I_V"])
+    rows = [{**base, "OBJECTID": 1, "APN10": "0010200035", "APN_SUFFIX": "5", "SITUS": "31046  MARICOPA", "ACREAGE": "80.0000",
+             "TRA": "51001", "NGH": "0301", "L_V": "138014", "I_V": "356182", "lat": 34.7, "lon": -119.3},
+            {**base, "OBJECTID": 2, "APN10": "0010200035", "APN_SUFFIX": "5", "lat": 34.7, "lon": -119.3},    # second polygon
+            {**base, "OBJECTID": 3, "APN10": "0900272185", "APN_SUFFIX": "5", "ACREAGE": "0.0000", "L_V": "188968", "I_V": "0",
+             "lat": 34.2, "lon": -119.1},
+            {**base, "OBJECTID": 4, "APN10": "0000000000", "APN_SUFFIX": None, "lat": None, "lon": None}]    # placeholder
+    pq.write_table(pa.Table.from_pylist(rows), c.raw_dir / "raw.parquet")
+    c.module("parser").run(c)
+    p = {r["apn"]: r for r in read(c.curated("parcels"))}
+    a = {r["apn"]: r for r in read(c.curated("assessments"))}
+    assert set(p) == set(a) == {"0010200035", "0900272185"}
+    h = p["0010200035"]
+    assert (h["apn_source"], h["address"], h["lot_sqft"], h["neighborhood"]) == ("001-0-200-035", "31046 MARICOPA", 3484800, "0301")
+    assert p["0900272185"]["lot_sqft"] is None and a["0900272185"]["total_assessed_value"] == 188968
+    assert a["0010200035"]["total_assessed_value"] == 494196
+    page = ("Value data is as of January 1, 2026 | Characteristic data is as of December 3, 2026 ... <td>Land Value</td>"
+            "<td>138,014</td><td>Improvement Value</td><td>356,182</td><td>Exemptions</td><td>- 7,000</td>")
+    assert c.module("scraper").search_values(page) == {"year": 2026, "land_assessed_value": 138014, "improvement_assessed_value": 356182,
+                                                      "other_assessed_value": 0, "exemptions": 0}
+    assert c.module("scraper").search_values("Enter the APN or address below") is None
