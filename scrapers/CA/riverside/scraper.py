@@ -4,7 +4,8 @@ import json
 
 import duckdb
 
-from parcelroll.scrape import BLOCKED, scrape_parcels
+from parcelroll.scrape import BLOCKED, browser_session, scrape_parcels
+from parcelroll.yearcheck import spread
 
 HEADERS = {"Accept": "application/json", "ModuleId": "409", "TabId": "65"}
 
@@ -37,3 +38,13 @@ def parcel_list(county):
     """All APNs from parcels.parquet (parcels + condos)."""
     path = (county.inventory_dir / "parcels.parquet").as_posix()
     return [r[0] for r in duckdb.execute(f"SELECT apn FROM '{path}' ORDER BY apn").fetchall()]
+
+
+def source_years(county):
+    """Tax years in the value history of three parcels (pre-scrape year check)."""
+    s, years = browser_session(), set()
+    for apn in spread(parcel_list(county)):
+        r = s.get(county.get("roll_url"), params={"pin": apn, "year": 10}, headers=HEADERS, timeout=60)
+        if r.status_code == 200:
+            years |= {int(rec["taxyear"]) for rec in r.json()["records"]}
+    return years

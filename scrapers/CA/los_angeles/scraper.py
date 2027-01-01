@@ -3,6 +3,7 @@
 import json
 
 import duckdb
+import requests
 
 from parcelroll.scrape import BLOCKED, scrape_parcels
 
@@ -33,3 +34,11 @@ def parcel_list(county):
     return [r[0] for r in duckdb.execute(
         f"SELECT DISTINCT AIN FROM read_parquet('{path}', hive_partitioning = false) "
         f"WHERE Roll_Year = '{county.year}' AND AIN IS NOT NULL ORDER BY AIN").fetchall()]
+
+
+def source_years(county):
+    """Roll years in the Assessor's ArcGIS parcel layer, the source of the values (pre-scrape year check)."""
+    r = requests.get(f"{county.get('parcels.source_url')}/query", timeout=180, params={
+        "where": "1=1", "returnGeometry": "false", "f": "json", "groupByFieldsForStatistics": "Roll_Year",
+        "outStatistics": json.dumps([{"statisticType": "count", "onStatisticField": "AIN", "outStatisticFieldName": "n"}])})
+    return {int(f["attributes"]["Roll_Year"]) for f in r.json()["features"] if str(f["attributes"]["Roll_Year"]).isdigit()}

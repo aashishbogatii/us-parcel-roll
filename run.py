@@ -7,7 +7,7 @@ import sys
 import traceback
 from datetime import datetime
 
-from parcelroll import notify
+from parcelroll import notify, yearcheck
 from parcelroll.config import data_root, get_county, load_env
 
 
@@ -93,6 +93,14 @@ def main():
             notify.send(f"{notify.label(name)}: run failed", "\n".join(FAILED), "urgent")
         sys.exit(0 if ok else 1)
 
+    passed, message = yearcheck.preflight(county)
+    print(f"-- year ({message})", flush=True)
+    if passed is False:
+        print(f"== {county.id} {county.year} roll not available; scrape not started {datetime.now():%Y-%m-%d %H:%M}", flush=True)
+        notify.send(f"{notify.label(county.id)}: {county.year} roll not available",
+                    f"The source does not show the {county.year} roll yet ({message}). The scrape was not started; "
+                    f"run it again once the roll is published.", "high")
+        sys.exit(0)
     ok = True
     if (county.root / "scrapers" / county.state / county.county / "parcels.py").exists():
         ok = step("parcels", lambda: county.module("parcels").run(county))

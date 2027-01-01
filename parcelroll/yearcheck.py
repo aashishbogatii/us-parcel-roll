@@ -9,9 +9,15 @@ when that one is not out yet; None when the source has no record of the parcel.
 Records of the county.yaml year: values must match (at most 10% of parcels may differ).
 Records of the year before (new roll out, bills not yet): unchanged parcels rise by one inflation factor
 (Prop 13, at most 2%), so most parcels must equal last year's value x one factor; equal to last year = old roll.
-Result: curated/.../year_check.json; its problems make the build not ready."""
+Result: curated/.../year_check.json; its problems make the build not ready.
+
+Before a scrape (run.py), preflight() asks the source which roll it shows now, so a scrape for a year that is not out
+yet is not started: the county's scraper.py provides source_years(county) -> set of roll years the source shows, or
+current_values(county, session, apn) (yearcheck values from the source without a year), compared on a small sample
+with year_values."""
 
 import json
+import random
 import statistics
 import time
 from datetime import datetime, timezone
@@ -141,3 +147,40 @@ def problems(county):
     if not path.exists():
         return ["no year check (run parse again)"]
     return json.loads(path.read_text(encoding="utf-8"))["problems"]
+
+
+def preflight(county, sample=10):
+    """(passed, message) before the scrape; (None, reason) when the county has no pre-scrape check or it could not run
+    (site down, no parcel list yet): the scrape goes ahead and the check after the build still applies."""
+    mod = county.module("scraper")
+    try:
+        if hasattr(mod, "source_years"):
+            years = sorted(mod.source_years(county))
+            passed = county.year in years
+            return passed, f"source shows roll year {', '.join(map(str, years)) or 'none'}"
+        if not (hasattr(mod, "current_values") and hasattr(mod, "year_values")):
+            return None, "no pre-scrape year check for this county (checked after the build)"
+        s = requests.Session()
+        s.headers["User-Agent"] = UA
+        apns = mod.parcel_list(county)
+        parcels = []
+        for apn in random.sample(apns, min(len(apns), sample * 3)):
+            if len(parcels) >= sample:
+                break
+            ours = mod.current_values(county, s, apn)
+            theirs = mod.year_values(county, s, apn) if ours else None
+            time.sleep(county.get("year_check.delay", 3))
+            if ours and theirs and sum(ours[f] for f in VALUES) > 0:
+                parcels.append({"apn": apn, "year": theirs["year"], "ours": {f: ours[f] for f in FIELDS},
+                                "theirs": {f: theirs[f] for f in FIELDS}})
+        stage, summary, problems = evaluate(county, parcels)
+        if len(parcels) < sample:
+            problems.insert(0, f"{len(parcels)} of {sample} parcels compared")
+        return not problems, f"{stage} {json.dumps(summary)}" + (f": {'; '.join(problems)}" if problems else "")
+    except Exception as e:
+        return None, f"pre-scrape year check could not run: {type(e).__name__}: {e}"[:300]
+
+
+def spread(apns, n=3):
+    """n parcel numbers spread over the list (for a source-year probe)."""
+    return [apns[len(apns) * (i + 1) // (n + 1)] for i in range(n)] if apns else []

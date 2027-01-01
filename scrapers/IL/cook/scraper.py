@@ -3,6 +3,7 @@
 import json
 
 import duckdb
+import requests
 
 from parcelroll.scrape import BLOCKED, browser_session, scrape_parcels
 
@@ -50,3 +51,10 @@ def parcel_list(county):
     digits = ", ".join(f"'{d}'" for d in county.get("incentive_classes"))
     return [r[0] for r in duckdb.execute(
         f"SELECT DISTINCT pin FROM read_parquet('{path}', hive_partitioning = false) WHERE left(class, 1) IN ({digits}) ORDER BY pin").fetchall()]
+
+
+def source_years(county):
+    """Years in the Assessor's assessed values dataset (pre-scrape year check)."""
+    url = f"{county.get('open_data')}/resource/{county.get('datasets.assessed_values.id')}.json"
+    rows = requests.get(url, params={"$select": "year", "$group": "year"}, timeout=120).json()
+    return {int(r["year"]) for r in rows if str(r.get("year", "")).isdigit()}

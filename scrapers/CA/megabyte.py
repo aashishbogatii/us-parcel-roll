@@ -169,6 +169,20 @@ def year_values(county, s, apn):
     return None
 
 
+def current_values(county, s, apn):
+    """Print view values (current roll, no year on the page) for the pre-scrape year check; None without this parcel's page."""
+    r = s.get(PRINT_URL.format(county=county.get("megabyte"), apn=apn), timeout=90)
+    r.raise_for_status()
+    found = PAGE_APN.search(r.text)
+    if not found or found.group(1).replace("-", "") != apn:
+        return None
+    a = assessment(apn, county.county_fips, tables(page_part(r.text)))
+    if "land_assessed_value" not in a:
+        return None
+    return {"land_assessed_value": a["land_assessed_value"], "improvement_assessed_value": a["improvement_assessed_value"],
+            "other_assessed_value": a["other_assessed_value"], "exemptions": a["homeowner_exemption"] + a["other_exemption"]}
+
+
 # --- parse: raw.db + parcels.parquet -> parcels, assessments, characteristics
 
 def number(text):

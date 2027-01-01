@@ -6,6 +6,7 @@ import duckdb
 import requests
 
 from parcelroll.scrape import BLOCKED, scrape_parcels
+from parcelroll.yearcheck import spread
 
 PARTS = {"values": "{apn}/assessmentvaluescurrentyear", "chars": "{apn}/buildingcharacteristics",
          "parcel": "public/{apn}", "zones": "{apn}/zones"}
@@ -34,3 +35,13 @@ def run(county, limit=None):
 def parcel_list(county):
     path = (county.inventory_dir / "parcels.parquet").as_posix()
     return [r[0] for r in duckdb.sql(f"SELECT apn FROM '{path}' ORDER BY apn").fetchall()]
+
+
+def source_years(county):
+    """RollYear of the current-year values for three parcels (pre-scrape year check)."""
+    years = set()
+    for apn in spread(parcel_list(county)):
+        j = requests.get(f"{county.get('roll_url')}/{apn}/assessmentvaluescurrentyear", timeout=45).json()
+        if str(j.get("RollYear", "")).isdigit():
+            years.add(int(j["RollYear"]))
+    return years

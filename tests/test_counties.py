@@ -1068,3 +1068,29 @@ def test_ventura_pages_fetch_statuses(monkeypatch):
     assert got["name"] == "pages" and got["0000000001"][0] == "blocked" and got["0000000002"][0] == "no_data"
     assert got["0000000003"][0] == "ok" and got["0000000003"][1].startswith("Value data is as of")
     assert calls.count("token") == 2    # first token, then a new one after the expired form
+
+
+def test_year_preflight(monkeypatch):
+    import types
+    from parcelroll import yearcheck
+    c = get_county("CA/sonoma", 2027)
+    fake = lambda **f: monkeypatch.setattr(type(c), "module", lambda self, name: types.SimpleNamespace(**f))
+    fake(source_years=lambda county: {2025, 2026})
+    assert yearcheck.preflight(c) == (False, "source shows roll year 2025, 2026")
+    fake(source_years=lambda county: {2026, 2027})
+    assert yearcheck.preflight(c)[0] is True
+    fake(source_years=lambda county: 1 / 0)
+    assert yearcheck.preflight(c)[0] is None    # could not run: the scrape goes ahead
+    fake()
+    assert yearcheck.preflight(c)[0] is None    # no pre-scrape check for this county
+    monkeypatch.setattr(yearcheck.time, "sleep", lambda s: None)
+    old = lambda county, s, apn: {"year": 2026, "land_assessed_value": 100000.0, "improvement_assessed_value": 200000.0,
+                                   "other_assessed_value": 0.0, "exemptions": 7000.0}
+    fake(parcel_list=lambda county: [f"{i:012d}" for i in range(50)], year_values=old,
+         current_values=lambda county, s, apn: {k: v for k, v in old(county, s, apn).items() if k != "year"})
+    passed, message = yearcheck.preflight(c)    # print view still equals last year's bill: the 2027 roll is not out
+    assert passed is False and "still holds the 2026 roll" in message
+    fake(parcel_list=lambda county: [f"{i:012d}" for i in range(50)], year_values=old,
+         current_values=lambda county, s, apn: {"land_assessed_value": 102000.0, "improvement_assessed_value": 204000.0,
+                                                "other_assessed_value": 0.0, "exemptions": 7000.0})
+    assert yearcheck.preflight(c)[0] is True    # every parcel at 2026 x 1.02
