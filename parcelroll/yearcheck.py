@@ -157,7 +157,8 @@ def preflight(county, sample=10):
         if hasattr(mod, "source_years"):
             years = sorted(mod.source_years(county))
             passed = county.year in years
-            return passed, f"source shows roll year {', '.join(map(str, years)) or 'none'}"
+            shown = ", ".join(map(str, years[-3:])) if years else "none"
+            return passed, f"source shows roll year {'... ' if len(years) > 3 else ''}{shown}"
         if not (hasattr(mod, "current_values") and hasattr(mod, "year_values")):
             return None, "no pre-scrape year check for this county (checked after the build)"
         s = requests.Session()

@@ -1075,8 +1075,8 @@ def test_year_preflight(monkeypatch):
     from parcelroll import yearcheck
     c = get_county("CA/sonoma", 2027)
     fake = lambda **f: monkeypatch.setattr(type(c), "module", lambda self, name: types.SimpleNamespace(**f))
-    fake(source_years=lambda county: {2025, 2026})
-    assert yearcheck.preflight(c) == (False, "source shows roll year 2025, 2026")
+    fake(source_years=lambda county: {2023, 2024, 2025, 2026})
+    assert yearcheck.preflight(c) == (False, "source shows roll year ... 2024, 2025, 2026")
     fake(source_years=lambda county: {2026, 2027})
     assert yearcheck.preflight(c)[0] is True
     fake(source_years=lambda county: 1 / 0)
